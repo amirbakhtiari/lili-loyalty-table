@@ -12,7 +12,7 @@ import { YaldaHafezModal } from './components/YaldaHafezModal';
 import { HAFEZ_FORTUNES, type HafezFortune } from './data/hafezData';
 
 export default function App() {
-  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
+  const [themeMode, setThemeMode] = useState<'light' | 'dark'>('dark');
   // Only shown once at the start of app launch
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);

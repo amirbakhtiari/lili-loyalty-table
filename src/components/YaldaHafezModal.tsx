@@ -157,7 +157,7 @@ export const YaldaHafezModal: React.FC<YaldaHafezModalProps> = ({
                   onClick={onClose}
                   className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs sm:text-sm font-black transition-colors shadow-md cursor-pointer"
                 >
-                  بستن
+                  فال مجدد
                 </button>
               </motion.div>
             </div>

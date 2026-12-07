@@ -8,15 +8,27 @@ import { YaldaSplash } from './components/YaldaSplash';
 import { FloatingPomegranates } from './components/FloatingPomegranates';
 import { YaldaDiscountPhoneModal } from './components/YaldaDiscountPhoneModal';
 import { YaldaStringLights } from './components/YaldaStringLights';
+import { YaldaHafezModal } from './components/YaldaHafezModal';
+import { HAFEZ_FORTUNES, type HafezFortune } from './data/hafezData';
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
   // Only shown once at the start of app launch
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
+  const [activeFortune, setActiveFortune] = useState<HafezFortune | null>(null);
 
   const toggleTheme = () => {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
+  };
+
+  const drawRandomFortune = () => {
+    setActiveFortune((prev) => {
+      const pool = prev
+        ? HAFEZ_FORTUNES.filter((f) => f.id !== prev.id)
+        : HAFEZ_FORTUNES;
+      return pool[Math.floor(Math.random() * pool.length)];
+    });
   };
 
   const isLight = themeMode === 'light';
@@ -38,7 +50,10 @@ export default function App() {
       {!showSplash && (
         <>
           <YaldaStringLights themeMode={themeMode} />
-          <FloatingPomegranates onSelectPomegranate={() => setIsPhoneModalOpen(true)} />
+          <FloatingPomegranates
+            onSelectPhonePomegranate={() => setIsPhoneModalOpen(true)}
+            onSelectHafezPomegranate={drawRandomFortune}
+          />
         </>
       )}
 
@@ -46,6 +61,13 @@ export default function App() {
       <YaldaDiscountPhoneModal
         isOpen={isPhoneModalOpen}
         onClose={() => setIsPhoneModalOpen(false)}
+        themeMode={themeMode}
+      />
+
+      {/* Random Hafez Fortune Modal */}
+      <YaldaHafezModal
+        fortune={activeFortune}
+        onClose={() => setActiveFortune(null)}
         themeMode={themeMode}
       />
 

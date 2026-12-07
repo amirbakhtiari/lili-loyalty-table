@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { Navbar } from './components/Navbar';
-import { BlackFridayHeroBanner } from './components/BlackFridayHeroBanner';
+import { YaldaHeroBanner } from './components/YaldaHeroBanner';
 import { ExactDiscountTable } from './components/ExactDiscountTable';
 import { StoreBranchesSection } from './components/StoreBranchesSection';
 import { Footer } from './components/Footer';
-import { BlackFridaySplash } from './components/BlackFridaySplash';
+import { YaldaSplash } from './components/YaldaSplash';
+import { FloatingPomegranates } from './components/FloatingPomegranates';
+import { YaldaDiscountPhoneModal } from './components/YaldaDiscountPhoneModal';
+import { YaldaStringLights } from './components/YaldaStringLights';
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('light');
   // Only shown once at the start of app launch
   const [showSplash, setShowSplash] = useState<boolean>(true);
+  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
 
   const toggleTheme = () => {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -21,21 +25,36 @@ export default function App() {
     <div
       className={`min-h-screen flex flex-col font-sans transition-colors duration-300 relative pb-14 sm:pb-0 ${
         isLight
-          ? 'bg-[#FAF8F5] text-stone-900 selection:bg-neutral-900 selection:text-yellow-400'
-          : 'bg-[#08080a] text-neutral-100 selection:bg-yellow-400 selection:text-black'
+          ? 'bg-[#FAF8F5] text-stone-900 selection:bg-rose-900 selection:text-white'
+          : 'bg-[#100508] text-neutral-100 selection:bg-rose-600 selection:text-white'
       }`}
     >
-      {/* Initial App Launch Splash: Black Friday Electric Vault */}
+      {/* Initial App Launch Splash: Cracking & Bursting Pomegranate */}
       {showSplash && (
-        <BlackFridaySplash onComplete={() => setShowSplash(false)} />
+        <YaldaSplash onComplete={() => setShowSplash(false)} />
       )}
 
-      {/* Black Friday High-Energy Ambient Glow */}
+      {/* Subtle Top Fairy String Lights & Floating Pomegranates after splash */}
+      {!showSplash && (
+        <>
+          <YaldaStringLights themeMode={themeMode} />
+          <FloatingPomegranates onSelectPomegranate={() => setIsPhoneModalOpen(true)} />
+        </>
+      )}
+
+      {/* Extra Discount Phone Number Modal */}
+      <YaldaDiscountPhoneModal
+        isOpen={isPhoneModalOpen}
+        onClose={() => setIsPhoneModalOpen(false)}
+        themeMode={themeMode}
+      />
+
+      {/* Warm Yalda Night Ambient Glow */}
       <div
-        className={`pointer-events-none absolute top-0 inset-x-0 h-[460px] opacity-25 blur-3xl transition-opacity duration-500 ${
+        className={`pointer-events-none absolute top-0 inset-x-0 h-[460px] opacity-35 blur-3xl transition-opacity duration-500 ${
           isLight
-            ? 'bg-gradient-to-b from-yellow-200/40 via-amber-100/10 to-transparent'
-            : 'bg-gradient-to-b from-yellow-500/15 via-amber-600/5 to-transparent'
+            ? 'bg-gradient-to-b from-rose-200/50 via-amber-100/20 to-transparent'
+            : 'bg-gradient-to-b from-rose-900/35 via-emerald-950/15 to-transparent'
         }`}
       />
 
@@ -47,8 +66,8 @@ export default function App() {
 
       {/* Main Content */}
       <main className="flex-1 relative z-10 space-y-2 sm:space-y-4">
-        {/* Black Friday High-Energy Hero Banner */}
-        <BlackFridayHeroBanner themeMode={themeMode} />
+        {/* Yalda Night Warm Festive Banner */}
+        <YaldaHeroBanner themeMode={themeMode} />
 
         {/* Exact Table with Mobile-First Adaptive Cards + Desktop Table */}
         <ExactDiscountTable themeMode={themeMode} />
@@ -61,23 +80,23 @@ export default function App() {
       <Footer themeMode={themeMode} />
 
       {/* Mobile Sticky Quick Banner */}
-      <aside 
-        aria-label="نوار حراج بلک فرایدی موبایل"
-        className="fixed bottom-0 inset-x-0 z-30 sm:hidden bg-black text-white px-4 py-2.5 shadow-xl border-t border-yellow-400/30 flex items-center justify-between"
+      <aside
+        aria-label="نوار جشنواره شب یلدا موبایل"
+        className="fixed bottom-0 inset-x-0 z-30 sm:hidden bg-rose-900 text-white px-4 py-2.5 shadow-xl border-t border-rose-500/30 flex items-center justify-between"
       >
         <div className="flex items-center gap-2">
-          <span className="text-base text-yellow-400">⚡</span>
+          <span className="text-base">🍉</span>
           <div className="flex flex-col">
             <span className="text-xs font-black tracking-tight leading-tight">
               فروشگاه پوشاک لی لی کیدز
             </span>
-            <span className="text-[10px] text-yellow-400/90 font-medium">
-              حراج بلک فرایدی ۱۴۰۵ · Black Friday
+            <span className="text-[10px] text-rose-200 font-medium">
+              جشنواره شب یلدا ۱۴۰۵
             </span>
           </div>
         </div>
 
-        <div className="bg-yellow-400 text-black px-3 py-1 rounded-lg text-[11px] font-black shadow-xs">
+        <div className="bg-amber-300 text-rose-950 px-3 py-1 rounded-lg text-[11px] font-black shadow-xs">
           <span>تا ۶۵٪ تخفیف</span>
         </div>
       </aside>

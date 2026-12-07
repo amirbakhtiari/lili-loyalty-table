@@ -16,8 +16,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     <header
       className={`sticky top-0 z-40 transition-all border-b ${
         isLight
-          ? 'bg-[#FAF8F5]/90 backdrop-blur-md border-stone-200/80 text-stone-900 shadow-2xs'
-          : 'bg-[#0C0A09]/90 backdrop-blur-md border-neutral-800 text-neutral-100 shadow-md'
+          ? 'bg-[#FAF8F5]/90 backdrop-blur-md border-rose-100 text-stone-900 shadow-2xs'
+          : 'bg-[#120609]/90 backdrop-blur-md border-rose-950/80 text-neutral-100 shadow-md'
       }`}
     >
       <div className="max-w-5xl mx-auto px-3.5 sm:px-6 h-16 sm:h-20 flex items-center justify-between">
@@ -26,8 +26,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div
             className={`w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center font-black text-xs sm:text-sm tracking-wider shadow-2xs transition-colors ${
               isLight
-                ? 'bg-black text-yellow-400 border border-yellow-400/40'
-                : 'bg-yellow-400 text-black shadow-xs shadow-yellow-400/20'
+                ? 'bg-rose-800 text-amber-100 border border-rose-700/40'
+                : 'bg-rose-700 text-white border border-rose-500/40 shadow-xs shadow-rose-900/30'
             }`}
           >
             LK

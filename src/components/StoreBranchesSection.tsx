@@ -61,8 +61,8 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-5">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-black text-yellow-500 dark:text-yellow-400 mb-0.5">
-            <MapPin className="w-3.5 h-3.5 fill-current text-yellow-400" />
+          <div className={`flex items-center gap-1.5 text-xs font-black mb-0.5 ${isLight ? 'text-rose-700' : 'text-rose-400'}`}>
+            <MapPin className={`w-3.5 h-3.5 fill-current ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
             <span className="uppercase tracking-wider">شعب حضوری</span>
             <span className="text-neutral-500">·</span>
             <span>۳ شعبه فعال</span>
@@ -89,8 +89,8 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
               key={branch.id}
               className={`rounded-2xl p-4 sm:p-5 border transition-all flex flex-col justify-between ${
                 isLight
-                  ? 'bg-white border-stone-200/90 shadow-sm hover:border-amber-400/50'
-                  : 'bg-[#111116] border-neutral-800 hover:border-yellow-400/40 shadow-md'
+                  ? 'bg-white border-rose-100 shadow-sm hover:border-rose-300'
+                  : 'bg-[#19080d] border-rose-950 hover:border-rose-600/50 shadow-md'
               }`}
             >
               <div>
@@ -104,8 +104,8 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
                       rel="noopener noreferrer"
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer group border ${
                         isLight
-                          ? 'bg-amber-100 hover:bg-yellow-400 hover:text-black text-amber-900 border-amber-200/80 shadow-2xs'
-                          : 'bg-yellow-400/10 hover:bg-yellow-400 hover:text-black text-yellow-400 border-yellow-400/30 shadow-xs'
+                          ? 'bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-800 border-rose-200/80 shadow-2xs'
+                          : 'bg-rose-500/15 hover:bg-rose-600 hover:text-white text-rose-300 border-rose-500/30 shadow-xs'
                       }`}
                       title={`مسیریابی ${branch.name} در Google Maps`}
                       aria-label={`مسیریابی ${branch.name} در Google Maps`}
@@ -130,8 +130,8 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                       isLight
-                        ? 'bg-stone-100 text-stone-600'
-                        : 'bg-neutral-800 text-neutral-300'
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-rose-950/70 text-rose-200'
                     }`}
                   >
                     {branch.tag}
@@ -149,15 +149,15 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
               </div>
 
               {/* Action Button: مسیریابی */}
-              <div className="pt-2 border-t border-neutral-200/60 dark:border-neutral-800/80">
+              <div className={`pt-2 border-t ${isLight ? 'border-rose-100' : 'border-rose-950/80'}`}>
                 <a
                   href={branch.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
                     isLight
-                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-200 shadow-2xs'
-                      : 'bg-yellow-400/10 hover:bg-yellow-400/20 text-yellow-400 border-yellow-400/30'
+                      ? 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200 shadow-2xs'
+                      : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
                   }`}
                   title={`مسیریابی ${branch.name} در Google Maps`}
                   aria-label={`مسیریابی ${branch.name}`}

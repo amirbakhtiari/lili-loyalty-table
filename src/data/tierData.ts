@@ -16,17 +16,17 @@ export const formatToman = (amount: number): string => {
 export const DISCOUNT_TIERS: DiscountTier[] = [
   {
     id: 'white',
-    name: 'مشتریان سفید',
+    name: 'سفید',
     shortName: 'سفید',
-    upTo3PiecesPercent: 30,
-    fourAndAbovePercent: 50,
+    upTo3PiecesPercent: 25,
+    fourAndAbovePercent: 35,
     description: 'سطح آغازین ورود به باشگاه مشتریان با تخفیف‌های ویژه روزمره',
     minAnnualSpendToman: 0,
     benefits: [
-      '۳۰٪ تخفیف تا ۳ تیکه خرید',
-      '۵۰٪ تخفیف برای ۴ تیکه به بالا (+۲۰٪ تخفیف پلکانی)',
+      '۲۵٪ تخفیف ۱ تا ۳ تکه',
+      '۳۵٪ تخفیف برای ۴ تکه به بالا',
       'عضویت فوری پس از اولین خرید',
-      'بسته‌بندی استاندارد مینیمال آتلیه'
+      'بسته‌بندی استاندارد مینیمال'
     ],
     colorTheme: {
       bg: 'bg-stone-50/80',
@@ -39,17 +39,17 @@ export const DISCOUNT_TIERS: DiscountTier[] = [
   },
   {
     id: 'green',
-    name: 'مشتریان سبز',
+    name: 'سبز',
     shortName: 'سبز',
-    upTo3PiecesPercent: 35,
-    fourAndAbovePercent: 55,
+    upTo3PiecesPercent: 30,
+    fourAndAbovePercent: 40,
     description: 'اعضای پرانرژی و دوست‌دار محیط‌زیست با خریدهای مستمر فصلی',
     minAnnualSpendToman: 4000000,
     benefits: [
-      '۳۵٪ تخفیف تا ۳ تیکه خرید',
-      '۵۵٪ تخفیف برای ۴ تیکه به بالا',
-      'ارسال رایگان سفارش‌های بالای ۳ تیکه',
-      'دعوت به پیش‌نمایش مجموعه‌های کتان ارگانیک'
+      '۳۰٪ تخفیف ۱ تا ۳ تکه',
+      '۴۰٪ تخفیف برای ۴ تکه به بالا',
+      'ارسال رایگان سفارش‌های بالای ۳ تکه',
+      'دعوت به پیش‌نمایش مجموعه‌های جدید'
     ],
     colorTheme: {
       bg: 'bg-emerald-50/50',
@@ -62,15 +62,15 @@ export const DISCOUNT_TIERS: DiscountTier[] = [
   },
   {
     id: 'silver',
-    name: 'مشتریان نقره ای',
+    name: 'نقره‌ای',
     shortName: 'نقره‌ای',
-    upTo3PiecesPercent: 40,
-    fourAndAbovePercent: 60,
+    upTo3PiecesPercent: 35,
+    fourAndAbovePercent: 45,
     description: 'خریداران وفادار با استایل خاص و خرید‌های مداوم در تمامی فصول',
     minAnnualSpendToman: 9000000,
     benefits: [
-      '۴۰٪ تخفیف تا ۳ تیکه خرید',
-      '۶۰٪ تخفیف برای ۴ تیکه به بالا',
+      '۳۵٪ تخفیف ۱ تا ۳ تکه',
+      '۴۵٪ تخفیف برای ۴ تکه به بالا',
       'ارسال رایگان اکسپرس در سراسر کشور',
       'پشتیبانی اختصاصی VIP و رزرو کالاهای محدود'
     ],
@@ -85,16 +85,16 @@ export const DISCOUNT_TIERS: DiscountTier[] = [
   },
   {
     id: 'gold',
-    name: 'مشتریان طلایی',
+    name: 'طلایی',
     shortName: 'طلایی',
-    upTo3PiecesPercent: 45,
-    fourAndAbovePercent: 65,
-    description: 'بالاترین رده باشگاه با حداکثر تخفیف شگفت‌انگیز ۶۵ درصدی',
+    upTo3PiecesPercent: 40,
+    fourAndAbovePercent: 50,
+    description: 'بالاترین رده باشگاه با حداکثر تخفیف ۵۰ درصدی',
     minAnnualSpendToman: 18000000,
     benefits: [
-      '۴۵٪ تخفیف تا ۳ تیکه خرید',
-      '۶۵٪ تخفیف برای ۴ تیکه به بالا (بیشترین سقف تخفیف)',
-      'سفارش‌دوزی و تنظیم سایز رایگان در مزون',
+      '۴۰٪ تخفیف ۱ تا ۳ تکه',
+      '۵۰٪ تخفیف برای ۴ تکه به بالا',
+      'خدمات ویژه اعضای طلایی',
       'کارت هدیه تولد و سالگرد عضویت VIP',
       'مشاوره استایلیست شخصی اختصاصی'
     ],

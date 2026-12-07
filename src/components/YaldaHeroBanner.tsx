@@ -51,7 +51,7 @@ export const YaldaHeroBanner: React.FC<YaldaHeroBannerProps> = ({ themeMode }) =
           <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs">
             <div className="p-2.5 rounded-xl bg-white/10 border border-rose-200/15 flex items-center gap-2">
               <Tag className="w-4 h-4 text-amber-300 shrink-0" />
-              <span className="text-rose-50 font-semibold">تخفیف مستقیم از ۳۰٪ تا ۶۵٪</span>
+              <span className="text-rose-50 font-semibold">تخفیف باشگاه از ۲۵٪ تا ۵۰٪</span>
             </div>
             <div className="p-2.5 rounded-xl bg-white/10 border border-rose-200/15 flex items-center gap-2">
               <span className="text-sm">🍉</span>

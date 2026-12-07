@@ -97,7 +97,7 @@ export default function App() {
         </div>
 
         <div className="bg-amber-300 text-rose-950 px-3 py-1 rounded-lg text-[11px] font-black shadow-xs">
-          <span>تا ۶۵٪ تخفیف</span>
+          <span>تا ۵۰٪ تخفیف</span>
         </div>
       </aside>
     </div>

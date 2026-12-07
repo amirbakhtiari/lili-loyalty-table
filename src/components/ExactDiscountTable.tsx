@@ -8,7 +8,6 @@ interface ExactDiscountTableProps {
 interface TierInfo {
   id: string;
   name: string;
-  englishTitle: string;
   upTo3: string;
   fourPlus: string;
   theme: {
@@ -22,10 +21,9 @@ interface TierInfo {
 const TIERS: TierInfo[] = [
   {
     id: 'white',
-    name: 'مشتریان سفید',
-    englishTitle: 'White Tier · سطح پایه',
-    upTo3: '۳۰٪',
-    fourPlus: '۵۰٪',
+    name: 'سفید',
+    upTo3: '۲۵٪',
+    fourPlus: '۳۵٪',
     theme: {
       dot: 'bg-white border-2 border-stone-300 shadow-xs',
       border: 'border-stone-200',
@@ -35,10 +33,9 @@ const TIERS: TierInfo[] = [
   },
   {
     id: 'green',
-    name: 'مشتریان سبز',
-    englishTitle: 'Green Tier · سطح برگزیده',
-    upTo3: '۳۵٪',
-    fourPlus: '۵۵٪',
+    name: 'سبز',
+    upTo3: '۳۰٪',
+    fourPlus: '۴۰٪',
     theme: {
       dot: 'bg-emerald-500 border-emerald-600 shadow-xs shadow-emerald-500/40',
       border: 'border-emerald-900/40',
@@ -48,10 +45,9 @@ const TIERS: TierInfo[] = [
   },
   {
     id: 'silver',
-    name: 'مشتریان نقره ای',
-    englishTitle: 'Silver Tier · سطح پریمیوم',
-    upTo3: '۴۰٪',
-    fourPlus: '۶۰٪',
+    name: 'نقره‌ای',
+    upTo3: '۳۵٪',
+    fourPlus: '۴۵٪',
     theme: {
       dot: 'bg-gradient-to-tr from-slate-300 to-slate-100 border-slate-300 shadow-xs',
       border: 'border-slate-700',
@@ -61,10 +57,9 @@ const TIERS: TierInfo[] = [
   },
   {
     id: 'gold',
-    name: 'مشتریان طلایی',
-    englishTitle: 'Gold VIP · بالاترین سطح',
-    upTo3: '۴۵٪',
-    fourPlus: '۶۵٪',
+    name: 'طلایی',
+    upTo3: '۴۰٪',
+    fourPlus: '۵۰٪',
     theme: {
       dot: 'bg-gradient-to-tr from-amber-400 to-yellow-500 border-amber-300 shadow-xs shadow-amber-400/50',
       border: 'border-amber-800/50',
@@ -95,7 +90,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
           </h3>
         </div>
 
-        {/* Quick Filter: All vs Up to 3 vs 4+ */}
+        {/* Quick Filter: All vs 1 to 3 vs 4+ */}
         <div
           className={`p-1 rounded-xl border flex items-center gap-1 self-start sm:self-auto ${
             isLight
@@ -125,7 +120,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
                 : 'text-rose-200/70 hover:text-white'
             }`}
           >
-            تا ۳ تیکه خرید
+            ۱ تا ۳ تکه
           </button>
           <button
             onClick={() => setSelectedColumn('fourPlus')}
@@ -138,7 +133,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
             }`}
           >
             <span>🍉</span>
-            <span>۴ تیکه به بالا</span>
+            <span>۴ تکه به بالا</span>
           </button>
         </div>
       </div>
@@ -161,12 +156,10 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
               <div className="flex items-center gap-2.5">
                 <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${tier.theme.dot}`} />
                 <div>
+                  <span className="text-[10px] text-neutral-400 block">سطح باشگاه</span>
                   <h4 className={`text-base font-black ${isLight ? 'text-stone-900' : 'text-white'}`}>
                     {tier.name}
                   </h4>
-                  <span className="text-[10px] text-neutral-400 block">
-                    {tier.englishTitle}
-                  </span>
                 </div>
               </div>
 
@@ -185,7 +178,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
 
             {/* The Two Discount Brackets Side by Side */}
             <div className="grid grid-cols-2 gap-2.5">
-              {/* Bracket 1: تا ۳ تیکه */}
+              {/* Bracket 1: ۱ تا ۳ تکه */}
               <div
                 className={`p-3 rounded-xl border text-center transition-all ${
                   selectedColumn === 'fourPlus' ? 'opacity-40' : 'opacity-100'
@@ -194,7 +187,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
                 }`}
               >
                 <span className="text-[11px] text-neutral-400 block mb-0.5">
-                  تا ۳ تیکه خرید
+                  ۱ تا ۳ تکه
                 </span>
                 <span
                   className={`text-2xl font-black tabular-nums block ${
@@ -203,10 +196,9 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
                 >
                   {tier.upTo3}
                 </span>
-                <span className="text-[10px] text-neutral-400">تخفیف پایه</span>
               </div>
 
-              {/* Bracket 2: ۴ تیکه به بالا */}
+              {/* Bracket 2: ۴ تکه به بالا */}
               <div
                 className={`p-3 rounded-xl border text-center transition-all relative overflow-hidden ${
                   selectedColumn === 'upTo3' ? 'opacity-40' : 'opacity-100'
@@ -217,7 +209,7 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
                 }`}
               >
                 <span className="text-[11px] font-bold block mb-0.5 text-amber-200">
-                  ۴ تیکه به بالا 🍉
+                  ۴ تکه به بالا
                 </span>
                 <span
                   className={`text-2xl font-black tabular-nums block ${
@@ -225,9 +217,6 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
                   }`}
                 >
                   {tier.fourPlus}
-                </span>
-                <span className="text-[10px] font-semibold text-rose-200/80">
-                  حداکثر تخفیف
                 </span>
               </div>
             </div>
@@ -255,20 +244,19 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
         >
           {/* Column 1: Tier Name */}
           <div className="col-span-5 flex items-center gap-2">
-            <span>سطح مشتریان</span>
+            <span className={`font-black text-base ${isLight ? 'text-stone-900' : 'text-white'}`}>
+              سطح باشگاه
+            </span>
           </div>
 
-          {/* Column 2: Up to 3 Pieces */}
+          {/* Column 2: 1 to 3 Pieces */}
           <div
             className={`col-span-3 text-center transition-opacity ${
               selectedColumn === 'fourPlus' ? 'opacity-40' : 'opacity-100'
             }`}
           >
             <span className={`block font-black text-base ${isLight ? 'text-stone-900' : 'text-white'}`}>
-              تا ۳ تیکه خرید
-            </span>
-            <span className="text-[10px] font-medium text-neutral-400">
-              (۱ تا ۳ قلم)
+              ۱ تا ۳ تکه
             </span>
           </div>
 
@@ -278,14 +266,8 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
               selectedColumn === 'upTo3' ? 'opacity-40' : 'opacity-100'
             }`}
           >
-            <div className="flex items-center justify-center gap-1.5">
-              <span>🍉</span>
-              <span className={`font-black text-base ${isLight ? 'text-stone-900' : 'text-white'}`}>
-                ۴ تیکه به بالا
-              </span>
-            </div>
-            <span className={`text-[10px] font-bold ${isLight ? 'text-rose-700' : 'text-rose-400'}`}>
-              ویژه شب یلدا
+            <span className={`block font-black text-base ${isLight ? 'text-stone-900' : 'text-white'}`}>
+              ۴ تکه به بالا
             </span>
           </div>
         </div>
@@ -306,21 +288,16 @@ export const ExactDiscountTable: React.FC<ExactDiscountTableProps> = ({ themeMod
               {/* Column 1: Tier Identity */}
               <div className="col-span-5 flex items-center gap-3.5">
                 <div className={`w-4 h-4 rounded-full shrink-0 ${tier.theme.dot}`} />
-                <div>
-                  <h4
-                    className={`text-base sm:text-lg font-black tracking-tight ${
-                      isLight ? 'text-stone-900' : 'text-white'
-                    }`}
-                  >
-                    {tier.name}
-                  </h4>
-                  <span className="text-[11px] block mt-0.5 text-neutral-400">
-                    {tier.englishTitle}
-                  </span>
-                </div>
+                <h4
+                  className={`text-base sm:text-lg font-black tracking-tight ${
+                    isLight ? 'text-stone-900' : 'text-white'
+                  }`}
+                >
+                  {tier.name}
+                </h4>
               </div>
 
-              {/* Column 2: Up to 3 Pieces Percentage */}
+              {/* Column 2: 1 to 3 Pieces Percentage */}
               <div
                 className={`col-span-3 text-center transition-all ${
                   selectedColumn === 'fourPlus' ? 'opacity-40 scale-95' : 'opacity-100'

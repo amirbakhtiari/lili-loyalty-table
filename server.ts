@@ -1,6 +1,7 @@
 import express from 'express';
 import type { Request, Response } from 'express';
 import nodemailer from 'nodemailer';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
@@ -24,6 +25,10 @@ const RATE_MAX_REQUESTS = 10;
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
+  if (rateLimitMap.size > 5000) {
+    rateLimitMap.clear();
+  }
+
   const entry = rateLimitMap.get(ip);
 
   if (!entry || now > entry.resetAt) {
@@ -64,13 +69,195 @@ function normalizeIranianPhone(raw: unknown): string | null {
   return normalized;
 }
 
-async function sendPhoneNotificationEmail(phone: string): Promise<{ sent: boolean; provider?: string }> {
-  const tehranTime = new Intl.DateTimeFormat('fa-IR', {
-    dateStyle: 'full',
+function formatTehranTime(): string {
+  return new Intl.DateTimeFormat('fa-IR', {
+    dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Tehran',
   }).format(new Date());
+}
 
+function extractSpreadsheetId(rawInput: string): string | null {
+  const trimmed = rawInput.trim();
+  if (!trimmed) return null;
+
+  const urlMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (urlMatch?.[1]) {
+    return urlMatch[1];
+  }
+
+  if (/^[a-zA-Z0-9-_]{15,}$/.test(trimmed)) {
+    return trimmed;
+  }
+
+  return null;
+}
+
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+async function getServiceAccountAccessToken(
+  clientEmail: string,
+  privateKeyRaw: string
+): Promise<string> {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = base64UrlEncode(
+    JSON.stringify({
+      iss: clientEmail,
+      scope: 'https://www.googleapis.com/auth/spreadsheets',
+      aud: 'https://oauth2.googleapis.com/token',
+      exp: nowSec + 3600,
+      iat: nowSec,
+    })
+  );
+
+  const signingInput = `${header}.${claim}`;
+  const normalizedKey = privateKeyRaw.replace(/\\n/g, '\n');
+  const signer = crypto.createSign('RSA-SHA256');
+  signer.update(signingInput);
+  const signature = base64UrlEncode(signer.sign(normalizedKey));
+  const assertion = `${signingInput}.${signature}`;
+
+  const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+
+  if (!tokenRes.ok) {
+    throw new Error(`Google OAuth token exchange failed (${tokenRes.status})`);
+  }
+
+  const tokenJson = (await tokenRes.json()) as { access_token?: string };
+  if (!tokenJson.access_token) {
+    throw new Error('Missing access_token in Google OAuth response');
+  }
+
+  return tokenJson.access_token;
+}
+
+async function savePhoneToCentralGoogleSheet(
+  phone: string,
+  tehranTime: string
+): Promise<{ configured: boolean; saved: boolean; mode?: 'webhook' | 'service_account' }> {
+  // Option 1: Store owner's Google Apps Script Web App URL (zero GCP console setup)
+  const webhookUrlRaw = process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim();
+  if (webhookUrlRaw) {
+    let parsed: URL;
+    try {
+      parsed = new URL(webhookUrlRaw);
+    } catch {
+      throw new Error('Invalid GOOGLE_SHEETS_WEBHOOK_URL format');
+    }
+
+    const allowedHosts = new Set(['script.google.com', 'script.googleusercontent.com']);
+    if (parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) {
+      throw new Error('GOOGLE_SHEETS_WEBHOOK_URL must use https on script.google.com');
+    }
+
+    const response = await fetch(parsed.toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone,
+        registeredAt: tehranTime,
+        event: 'جشنواره شب یلدا ۱۴۰۵',
+        store: 'فروشگاه پوشاک لی لی کیدز',
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (response.url) {
+      const finalUrl = new URL(response.url);
+      if (!allowedHosts.has(finalUrl.hostname)) {
+        throw new Error('Apps Script Web App requires public access ("Anyone")');
+      }
+    }
+
+    if (!response.ok) {
+      throw new Error(`Google Sheets webhook failed (${response.status})`);
+    }
+
+    return { configured: true, saved: true, mode: 'webhook' };
+  }
+
+  // Option 2: Google Service Account credentials shared on the store owner's Google Sheet
+  const sheetIdRaw = process.env.GOOGLE_SHEET_ID?.trim();
+  const serviceEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
+  const serviceKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim();
+
+  if (sheetIdRaw && serviceEmail && serviceKey) {
+    const sheetId = extractSpreadsheetId(sheetIdRaw);
+    if (!sheetId) {
+      throw new Error('Invalid GOOGLE_SHEET_ID');
+    }
+
+    const accessToken = await getServiceAccountAccessToken(serviceEmail, serviceKey);
+
+    const metaRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+        sheetId
+      )}?fields=sheets.properties.title`,
+      {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+
+    if (!metaRes.ok) {
+      throw new Error(`Failed to read Google Sheet metadata (${metaRes.status})`);
+    }
+
+    const metaJson = (await metaRes.json()) as {
+      sheets?: Array<{ properties?: { title?: string } }>;
+    };
+    const firstTab = metaJson.sheets?.[0]?.properties?.title;
+    if (!firstTab) {
+      throw new Error('No tab found in configured Google Sheet');
+    }
+
+    const appendRange = `${firstTab}!A:C`;
+    const appendRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(
+        sheetId
+      )}/values/${encodeURIComponent(appendRange)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          values: [[phone, tehranTime, 'جشنواره شب یلدا ۱۴۰۵']],
+        }),
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+
+    if (!appendRes.ok) {
+      throw new Error(`Failed to append row to Google Sheet (${appendRes.status})`);
+    }
+
+    return { configured: true, saved: true, mode: 'service_account' };
+  }
+
+  return { configured: false, saved: false };
+}
+
+async function sendPhoneNotificationEmail(
+  phone: string,
+  tehranTime: string
+): Promise<{ configured: boolean; sent: boolean; provider?: string }> {
   const subject = `شماره جدید جشنواره شب یلدا لی‌لی کیدز: ${phone}`;
   const textBody = [
     'فروشگاه پوشاک لی لی کیدز - جشنواره شب یلدا ۱۴۰۵',
@@ -120,7 +307,7 @@ async function sendPhoneNotificationEmail(phone: string): Promise<{ sent: boolea
       html: htmlBody,
     });
 
-    return { sent: true, provider: 'smtp' };
+    return { configured: true, sent: true, provider: 'smtp' };
   }
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -138,16 +325,17 @@ async function sendPhoneNotificationEmail(phone: string): Promise<{ sent: boolea
         text: textBody,
         html: htmlBody,
       }),
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!response.ok) {
       throw new Error(`Resend API error: ${response.status}`);
     }
 
-    return { sent: true, provider: 'resend' };
+    return { configured: true, sent: true, provider: 'resend' };
   }
 
-  return { sent: false };
+  return { configured: false, sent: false };
 }
 
 async function startServer() {
@@ -174,20 +362,45 @@ async function startServer() {
       return;
     }
 
-    try {
-      const result = await sendPhoneNotificationEmail(phone);
-      res.status(200).json({
-        ok: true,
-        phone,
-        emailed: result.sent,
-      });
-    } catch (err) {
-      console.error('Failed to send Yalda phone notification email:', err instanceof Error ? err.message : 'Unknown error');
+    const tehranTime = formatTehranTime();
+
+    const [sheetOutcome, emailOutcome] = await Promise.allSettled([
+      savePhoneToCentralGoogleSheet(phone, tehranTime),
+      sendPhoneNotificationEmail(phone, tehranTime),
+    ]);
+
+    if (sheetOutcome.status === 'rejected') {
+      console.error(
+        'Failed to save Yalda phone to central Google Sheet:',
+        sheetOutcome.reason instanceof Error ? sheetOutcome.reason.message : 'Unknown error'
+      );
       res.status(502).json({
         ok: false,
-        error: 'در ثبت اطلاعات مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
+        error: 'در ذخیره‌سازی شماره مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
       });
+      return;
     }
+
+    if (emailOutcome.status === 'rejected') {
+      console.error(
+        'Failed to send Yalda phone notification email:',
+        emailOutcome.reason instanceof Error ? emailOutcome.reason.message : 'Unknown error'
+      );
+      if (!sheetOutcome.value.saved) {
+        res.status(502).json({
+          ok: false,
+          error: 'در ثبت اطلاعات مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
+        });
+        return;
+      }
+    }
+
+    res.status(200).json({
+      ok: true,
+      phone,
+      savedToSheet: sheetOutcome.value.saved,
+      emailed: emailOutcome.status === 'fulfilled' ? emailOutcome.value.sent : false,
+    });
   });
 
   if (process.env.NODE_ENV !== 'production') {

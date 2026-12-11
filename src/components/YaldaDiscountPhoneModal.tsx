@@ -44,7 +44,6 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved && /^09\d{9}$/.test(saved)) {
-        setSubmittedPhone(saved);
         setPhone(saved);
       }
     } catch {
@@ -70,7 +69,6 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
     if (isSubmitting) return;
 
     const cleaned = normalizeDigits(phone);
-
     if (!/^09\d{9}$/.test(cleaned)) {
       setError('لطفاً یک شماره موبایل معتبر ۱۱ رقمی (شروع با ۰۹) وارد کنید.');
       return;
@@ -88,24 +86,25 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
         body: JSON.stringify({ phone: cleaned }),
       });
 
-      const data = (await response.json().catch(() => ({}))) as {
+      const payload = (await response.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
       };
 
-      if (!response.ok || !data.ok) {
-        setError(data.error || 'خطا در ثبت شماره. لطفاً دوباره تلاش کنید.');
+      if (!response.ok || !payload.ok) {
+        setError(payload.error || 'در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.');
         return;
       }
 
-      setSubmittedPhone(cleaned);
       try {
         localStorage.setItem(STORAGE_KEY, cleaned);
       } catch {
-        // ignore storage access issues
+        // ignore storage errors
       }
+
+      setSubmittedPhone(cleaned);
     } catch {
-      setError('ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
+      setError('اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
     } finally {
       setIsSubmitting(false);
     }
@@ -118,7 +117,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -132,12 +131,11 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
             : 'bg-[#17070c] border-rose-900/70 text-white'
         }`}
       >
-        {/* Top Yalda Gradient Accent Bar */}
+        {/* Top Yalda Gradient Header */}
         <div className="relative bg-gradient-to-br from-rose-900 via-[#5a0d22] to-rose-950 p-6 pb-7 text-white text-center overflow-hidden">
           <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 bg-rose-400/20 rounded-full blur-2xl" />
           <div className="pointer-events-none absolute -bottom-10 -left-10 w-36 h-36 bg-emerald-400/15 rounded-full blur-2xl" />
 
-          {/* Close Button */}
           <button
             type="button"
             onClick={onClose}
@@ -151,10 +149,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
           {/* Pomegranate Emblem */}
           <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-300/30 flex items-center justify-center mb-3 shadow-lg">
             <svg viewBox="0 0 100 108" className="w-9 h-9">
-              <path
-                d="M38 25 L34 11 L44 18 L50 9 L56 18 L66 11 L62 25 Z"
-                fill="#fb7185"
-              />
+              <path d="M38 25 L34 11 L44 18 L50 9 L56 18 L66 11 L62 25 Z" fill="#fb7185" />
               <path
                 d="M50 22 C73 22, 88 39, 88 61 C88 85, 70 100, 50 100 C30 100, 12 85, 12 61 C12 39, 27 22, 50 22 Z"
                 fill="#e11d48"
@@ -176,10 +171,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
             <span>هدیه ویژه شب یلدا ۱۴۰۵</span>
           </div>
 
-          <h2
-            id="yalda-phone-modal-title"
-            className="text-lg sm:text-xl font-black tracking-tight"
-          >
+          <h2 id="yalda-phone-modal-title" className="text-lg sm:text-xl font-black tracking-tight">
             تخفیف بیشتر با فروشگاه پوشاک لی لی کیدز
           </h2>
         </div>
@@ -205,7 +197,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                   <span className="font-black tabular-nums text-rose-600 dark:text-amber-300" dir="ltr">
                     {toPersianDigits(submittedPhone)}
                   </span>{' '}
-                  برای بهره‌مندی از تخفیف بیشتر جشنواره شب یلدای فروشگاه پوشاک لی لی کیدز ثبت گردید.
+                  در لیست تخفیف ویژه جشنواره شب یلدای فروشگاه پوشاک لی لی کیدز ثبت گردید.
                 </p>
               </div>
 
@@ -228,14 +220,14 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                       : 'text-rose-200/70 hover:text-white hover:bg-white/5'
                   }`}
                 >
-                  ویرایش شماره موبایل
+                  ویرایش شماره تماس
                 </button>
               </div>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div
-                className={`p-3.5 rounded-2xl border text-center ${
+                className={`p-4 rounded-2xl border text-center ${
                   isLight
                     ? 'bg-rose-50/80 border-rose-200/80 text-rose-950'
                     : 'bg-rose-950/50 border-rose-800/60 text-rose-100'

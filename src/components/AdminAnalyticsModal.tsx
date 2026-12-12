@@ -29,13 +29,20 @@ import {
   Clock,
   ShieldAlert,
   Loader2,
+  ExternalLink,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   auth,
   db,
   adminSignIn,
+  adminSignInWithRedirect,
+  checkAdminRedirectResult,
   adminSignOut,
   isAuthorizedAdminUser,
+  detectInAppBrowser,
+  detectIframe,
+  getFriendlyAuthError,
   OperationType,
   handleFirestoreError,
 } from '../lib/firebase';
@@ -96,7 +103,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
   const [authReady, setAuthReady] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState<{ message: string; code?: string } | null>(null);
 
   const [activeTab, setActiveTab] = useState<'visits' | 'leads'>('visits');
   const [loadingData, setLoadingData] = useState(false);
@@ -111,8 +118,15 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
 
   const isLight = themeMode === 'light';
   const isAdmin = isAuthorizedAdminUser(currentUser);
+  const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
+  const inIframe = useMemo(() => detectIframe(), []);
 
   useEffect(() => {
+    void checkAdminRedirectResult().catch((err) => {
+      const info = getFriendlyAuthError(err);
+      setAuthError({ message: info.message, code: info.code });
+    });
+
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setCurrentUser(user);
       setAuthReady(true);
@@ -171,8 +185,13 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
       setTotalLeadsCount(leadsTotal);
       setVisits(visitDocs);
       setLeads(leadDocs);
-    } catch {
-      setDataError('خطا در دریافت اطلاعات از دیتابیس. لطفاً دسترسی مدیر یا اتصال خود را بررسی کنید.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      setDataError(
+        msg.includes('Missing or insufficient permissions')
+          ? 'حساب گوگل شما تایید شد اما مجوز خواندن دیتابیس را نداشت. ایمیل اکانت را بررسی کنید.'
+          : 'خطا در دریافت اطلاعات از دیتابیس. لطفاً اتصال اینترنت و دکمه بروزرسانی را امتحان کنید.'
+      );
     } finally {
       setLoadingData(false);
     }
@@ -225,13 +244,37 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
   if (!isOpen) return null;
 
   const handleSignIn = async () => {
-    setAuthError('');
+    setAuthError(null);
     setIsLoggingIn(true);
     try {
       await adminSignIn();
-    } catch {
-      setAuthError('ورود با گوگل انجام نشد. لطفاً دوباره تلاش کنید.');
+    } catch (err) {
+      console.error('Admin Google sign-in error:', err);
+      const info = getFriendlyAuthError(err);
+      setAuthError({ message: info.message, code: info.code });
+
+      if (info.shouldFallbackToRedirect && !inIframe) {
+        try {
+          await adminSignInWithRedirect();
+          return;
+        } catch (redirectErr) {
+          const redirectInfo = getFriendlyAuthError(redirectErr);
+          setAuthError({ message: redirectInfo.message, code: redirectInfo.code });
+        }
+      }
     } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleRedirectSignIn = async () => {
+    setAuthError(null);
+    setIsLoggingIn(true);
+    try {
+      await adminSignInWithRedirect();
+    } catch (err) {
+      const info = getFriendlyAuthError(err);
+      setAuthError({ message: info.message, code: info.code });
       setIsLoggingIn(false);
     }
   };
@@ -296,6 +339,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
   };
 
   const sampleSize = visits.length || 1;
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
 
   return (
     <div
@@ -373,7 +417,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
               <span>در حال بررسی وضعیت ورود...</span>
             </div>
           ) : !currentUser ? (
-            <div className="max-w-md mx-auto py-8 text-center space-y-4">
+            <div className="max-w-md mx-auto py-6 text-center space-y-4">
               <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
                 <BarChart3 className="w-7 h-7 text-rose-400" />
               </div>
@@ -384,27 +428,76 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 </p>
               </div>
 
-              {authError && (
-                <p className="text-xs font-semibold text-rose-500">{authError}</p>
+              {inAppBrowser && (
+                <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs leading-relaxed text-right flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    به نظر می‌رسد لینک را داخل مرورگر برنامه‌هایی مثل واتساپ، تلگرام یا اینستاگرام باز کرده‌اید. گوگل ورود داخل این مرورگرها را مسدود می‌کند؛ لطفاً لینک را با مرورگر اصلی <strong>Chrome</strong> یا <strong>Safari</strong> باز کنید.
+                  </span>
+                </div>
               )}
 
-              <button
-                type="button"
-                onClick={handleSignIn}
-                disabled={isLoggingIn}
-                dir="ltr"
-                className="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-stone-100 text-[#1f1f1f] border border-stone-300 rounded-xl py-3 px-4 text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-70"
-              >
-                <div className="w-5 h-5 shrink-0">
-                  <svg viewBox="0 0 48 48" className="w-5 h-5">
-                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                  </svg>
+              {authError && (
+                <div className="p-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs leading-relaxed space-y-1 text-right">
+                  <p className="font-semibold">{authError.message}</p>
+                  {authError.code && (
+                    <p dir="ltr" className="text-[11px] opacity-80 text-left">
+                      Error code: {authError.code}
+                    </p>
+                  )}
                 </div>
-                <span>{isLoggingIn ? 'در حال اتصال...' : 'ورود مدیر با Google'}</span>
-              </button>
+              )}
+
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={handleSignIn}
+                  disabled={isLoggingIn}
+                  dir="ltr"
+                  className="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-stone-100 text-[#1f1f1f] border border-stone-300 rounded-xl py-3 px-4 text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-70"
+                >
+                  <div className="w-5 h-5 shrink-0">
+                    <svg viewBox="0 0 48 48" className="w-5 h-5">
+                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+                    </svg>
+                  </div>
+                  <span>{isLoggingIn ? 'در حال اتصال...' : 'ورود مدیر با Google'}</span>
+                </button>
+
+                {!inIframe && (
+                  <button
+                    type="button"
+                    onClick={handleRedirectSignIn}
+                    disabled={isLoggingIn}
+                    className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                      isLight
+                        ? 'text-stone-600 hover:bg-stone-100'
+                        : 'text-rose-200/75 hover:text-white hover:bg-white/5'
+                    }`}
+                  >
+                    اگر پنجره گوگل باز نمی‌شود: ورود مستقیم (بدون پاپ‌آپ)
+                  </button>
+                )}
+
+                {inIframe && currentUrl && (
+                  <a
+                    href={currentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
+                      isLight
+                        ? 'text-rose-700 hover:bg-rose-50'
+                        : 'text-amber-300/90 hover:bg-white/5'
+                    }`}
+                  >
+                    <span>باز کردن پنل در تب مستقل مرورگر</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+              </div>
             </div>
           ) : !isAdmin ? (
             <div className="max-w-md mx-auto py-8 text-center space-y-4">
@@ -414,7 +507,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
               <div className="space-y-1.5">
                 <h3 className="text-base font-black">دسترسی محدود به مدیر فروشگاه</h3>
                 <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
-                  حساب فعلی (<span dir="ltr" className="font-bold">{currentUser.email}</span>) مجوز مشاهده آمار فروشگاه را ندارد. لطفاً با ایمیل مدیر وارد شوید.
+                  حساب فعلی (<span dir="ltr" className="font-bold">{currentUser.email}</span>) مجوز مشاهده آمار فروشگاه را ندارد. لطفاً با ایمیل مدیر (<span dir="ltr" className="font-bold">amirbakhtiaridev1991@gmail.com</span>) وارد شوید.
                 </p>
               </div>
               <button

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { YaldaHeroBanner } from './components/YaldaHeroBanner';
 import { ExactDiscountTable } from './components/ExactDiscountTable';
@@ -9,14 +9,39 @@ import { FloatingPomegranates } from './components/FloatingPomegranates';
 import { YaldaDiscountPhoneModal } from './components/YaldaDiscountPhoneModal';
 import { YaldaStringLights } from './components/YaldaStringLights';
 import { YaldaHafezModal } from './components/YaldaHafezModal';
+import { AdminAnalyticsModal } from './components/AdminAnalyticsModal';
 import { HAFEZ_FORTUNES, type HafezFortune } from './data/hafezData';
+import { trackAppVisitOnce } from './services/visitTracker';
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('dark');
   // Only shown once at the start of app launch
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
+  const [isAdminOpen, setIsAdminOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.hash === '#admin' ||
+      new URLSearchParams(window.location.search).get('admin') === '1'
+    );
+  });
   const [activeFortune, setActiveFortune] = useState<HafezFortune | null>(null);
+
+  useEffect(() => {
+    void trackAppVisitOnce().catch(() => {
+      // Do not disrupt visitor experience if telemetry fails
+    });
+  }, []);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      if (window.location.hash === '#admin') {
+        setIsAdminOpen(true);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   const toggleTheme = () => {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
@@ -71,6 +96,13 @@ export default function App() {
         themeMode={themeMode}
       />
 
+      {/* Store Owner Analytics & Phone Leads Modal */}
+      <AdminAnalyticsModal
+        isOpen={isAdminOpen}
+        onClose={() => setIsAdminOpen(false)}
+        themeMode={themeMode}
+      />
+
       {/* Warm Yalda Night Ambient Glow */}
       <div
         className={`pointer-events-none absolute top-0 inset-x-0 h-[460px] opacity-35 blur-3xl transition-opacity duration-500 ${
@@ -84,6 +116,7 @@ export default function App() {
       <Navbar
         themeMode={themeMode}
         onToggleTheme={toggleTheme}
+        onOpenAdmin={() => setIsAdminOpen(true)}
       />
 
       {/* Main Content */}

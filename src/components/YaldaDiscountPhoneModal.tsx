@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Smartphone, Sparkles, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
 import { toPersianDigits } from '../data/tierData';
+import { savePhoneLeadToFirestore } from '../services/visitTracker';
 
 interface YaldaDiscountPhoneModalProps {
   isOpen: boolean;
@@ -78,23 +79,14 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('/api/register-phone', {
+      await savePhoneLeadToFirestore(cleaned);
+
+      // Optional non-blocking server notification (if email/webhook configured)
+      fetch('/api/register-phone', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: cleaned }),
-      });
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-      };
-
-      if (!response.ok || !payload.ok) {
-        setError(payload.error || 'در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.');
-        return;
-      }
+      }).catch(() => {});
 
       try {
         localStorage.setItem(STORAGE_KEY, cleaned);
@@ -104,7 +96,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
 
       setSubmittedPhone(cleaned);
     } catch {
-      setError('اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
+      setError('در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.');
     } finally {
       setIsSubmitting(false);
     }

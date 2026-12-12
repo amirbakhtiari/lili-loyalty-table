@@ -1,14 +1,16 @@
 import React from 'react';
-import { Sun, Moon } from 'lucide-react';
+import { Sun, Moon, BarChart3 } from 'lucide-react';
 
 interface NavbarProps {
   themeMode: 'light' | 'dark';
   onToggleTheme: () => void;
+  onOpenAdmin: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   themeMode,
   onToggleTheme,
+  onOpenAdmin,
 }) => {
   const isLight = themeMode === 'light';
 
@@ -48,8 +50,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Action Controls: Theme Switcher Only */}
+        {/* Action Controls: Subtle Admin Stats + Theme Switcher */}
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className={`p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
+              isLight
+                ? 'bg-white hover:bg-stone-100 text-stone-500 border-stone-200 shadow-2xs'
+                : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-400 hover:text-amber-300 border-neutral-800 shadow-2xs'
+            }`}
+            title="پنل آمار مدیر"
+            aria-label="پنل آمار مدیر"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+          </button>
+
           <button
             onClick={onToggleTheme}
             className={`px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${

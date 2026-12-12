@@ -1,10 +1,22 @@
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import nodemailer from 'nodemailer';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
+import {
+  claimAdminPasswordHashIfUnset,
+  deletePhoneLead,
+  getAnalyticsSummary,
+  getClaimedAdminPasswordHash,
+  getSqliteFilePath,
+  recordVisit,
+  updatePhoneLeadStatus,
+  upsertPhoneLead,
+  type DeviceType,
+  type LeadStatus,
+} from './server/sqliteDb.ts';
 
 dotenv.config();
 
@@ -13,6 +25,9 @@ const __dirname = path.dirname(__filename);
 
 const RECIPIENT_EMAIL = 'amir.bakhtiari91@gmail.com';
 const PORT = Number(process.env.PORT) || 3000;
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const SESSION_SECRET =
+  process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
 
 interface RateEntry {
   count: number;
@@ -21,13 +36,11 @@ interface RateEntry {
 
 const phoneRateLimitMap = new Map<string, RateEntry>();
 const visitRateLimitMap = new Map<string, RateEntry>();
+const adminAuthRateLimitMap = new Map<string, RateEntry>();
 const RATE_WINDOW_MS = 15 * 60 * 1000;
 const PHONE_RATE_MAX_REQUESTS = 10;
 const VISIT_RATE_MAX_REQUESTS = 60;
-
-// In-memory runtime visit counters since server start
-let runtimeTotalVisits = 0;
-const runtimeUniqueVisitors = new Set<string>();
+const ADMIN_AUTH_MAX_REQUESTS = 12;
 
 function checkRateLimit(
   map: Map<string, RateEntry>,
@@ -85,6 +98,13 @@ function sanitizeText(raw: unknown, maxLen: number, fallback: string): string {
   return cleaned || fallback;
 }
 
+function normalizeDeviceType(raw: unknown): DeviceType {
+  if (raw === 'mobile' || raw === 'tablet' || raw === 'desktop') {
+    return raw;
+  }
+  return 'desktop';
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -104,6 +124,103 @@ function formatTehranTime(): string {
 function toPersianCount(num: number): string {
   const digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
   return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
+}
+
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyScryptPassword(password: string, stored: string): boolean {
+  const parts = stored.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, storedHex] = parts;
+  if (!salt || !storedHex) return false;
+
+  try {
+    const derived = crypto.scryptSync(password, salt, 64);
+    const storedBuf = Buffer.from(storedHex, 'hex');
+    if (derived.length !== storedBuf.length) return false;
+    return crypto.timingSafeEqual(derived, storedBuf);
+  } catch {
+    return false;
+  }
+}
+
+function verifyEnvPasscode(candidate: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(candidate).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function createAdminSessionToken(): string {
+  const now = Date.now();
+  const payloadB64 = base64UrlEncode(
+    JSON.stringify({ role: 'admin', iat: now, exp: now + SESSION_TTL_MS })
+  );
+  const sigB64 = base64UrlEncode(
+    crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest()
+  );
+  return `${payloadB64}.${sigB64}`;
+}
+
+function verifyAdminSessionToken(token: string): boolean {
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payloadB64, sigB64] = parts;
+  if (!payloadB64 || !sigB64) return false;
+
+  const expectedSig = base64UrlEncode(
+    crypto.createHmac('sha256', SESSION_SECRET).update(payloadB64).digest()
+  );
+
+  const providedBuf = Buffer.from(sigB64, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (providedBuf.length !== expectedBuf.length) return false;
+  if (!crypto.timingSafeEqual(providedBuf, expectedBuf)) return false;
+
+  try {
+    const padded = payloadB64.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as {
+      role?: string;
+      exp?: number;
+    };
+    return json.role === 'admin' && typeof json.exp === 'number' && json.exp > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+function getAdminAuthMode(): 'env' | 'claimed' | 'unclaimed' {
+  if (process.env.ADMIN_PASSCODE?.trim()) {
+    return 'env';
+  }
+  return getClaimedAdminPasswordHash() ? 'claimed' : 'unclaimed';
+}
+
+function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ ok: false, error: 'نیاز به ورود مدیر دارید.' });
+    return;
+  }
+
+  const token = authHeader.slice('Bearer '.length).trim();
+  if (!verifyAdminSessionToken(token)) {
+    res.status(401).json({ ok: false, error: 'نشست شما منقضی شده است. دوباره وارد شوید.' });
+    return;
+  }
+
+  next();
 }
 
 async function sendTelegramMessage(
@@ -161,14 +278,6 @@ function extractSpreadsheetId(rawInput: string): string | null {
   }
 
   return null;
-}
-
-function base64UrlEncode(input: string | Buffer): string {
-  return Buffer.from(input)
-    .toString('base64')
-    .replace(/=/g, '')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_');
 }
 
 async function getServiceAccountAccessToken(
@@ -343,9 +452,9 @@ async function sendPhoneNotificationEmail(
       <div style="padding: 24px; color: #1c1917;">
         <p style="margin: 0 0 12px; font-size: 14px;">یک مشتری شماره موبایل خود را برای بهره‌مندی از تخفیف بیشتر ثبت کرد:</p>
         <div style="background: #ffffff; border: 1px solid #fda4af; border-radius: 12px; padding: 14px 18px; text-align: center; margin: 16px 0;">
-          <span style="font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #9f1239;" dir="ltr">${phone}</span>
+          <span style="font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #9f1239;" dir="ltr">${escapeHtml(phone)}</span>
         </div>
-        <p style="margin: 0; font-size: 12px; color: #57534e;">زمان ثبت: ${tehranTime}</p>
+        <p style="margin: 0; font-size: 12px; color: #57534e;">زمان ثبت: ${escapeHtml(tehranTime)}</p>
       </div>
     </div>
   `;
@@ -411,7 +520,7 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '16kb' }));
 
-  // Track app opens and send summary to Telegram Bot (no customer VPN required)
+  // 1. Track app visits in SQLite + send Telegram Bot notification
   app.post('/api/track-visit', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(visitRateLimitMap, clientIp, VISIT_RATE_MAX_REQUESTS)) {
@@ -419,23 +528,32 @@ async function startServer() {
       return;
     }
 
-    runtimeTotalVisits += 1;
-
     const rawVisitorId = sanitizeText(req.body?.visitorId, 64, '');
-    if (rawVisitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(rawVisitorId)) {
-      if (runtimeUniqueVisitors.size > 10000) {
-        runtimeUniqueVisitors.clear();
-      }
-      runtimeUniqueVisitors.add(rawVisitorId);
-    }
+    const visitorId = /^[a-zA-Z0-9_-]{8,64}$/.test(rawVisitorId)
+      ? rawVisitorId
+      : `srv_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
 
+    const deviceType = normalizeDeviceType(req.body?.deviceType);
+    const os = sanitizeText(req.body?.os, 32, 'Other');
+    const browser = sanitizeText(req.body?.browser, 40, 'Other');
     const deviceLabel = sanitizeText(req.body?.deviceLabel, 80, 'دستگاه نامشخص');
     const screenSizeRaw = sanitizeText(req.body?.screenSize, 24, '');
     const screenSize = /^\d{2,5}x\d{2,5}$/.test(screenSizeRaw) ? screenSizeRaw : 'نامشخص';
     const referrerHost = sanitizeText(req.body?.referrerHost, 120, 'direct');
-    const tehranTime = formatTehranTime();
 
-    const notifyVisits = (process.env.TELEGRAM_NOTIFY_VISITS ?? 'true').trim().toLowerCase() !== 'false';
+    const { visitId, totalVisits, uniqueVisitors } = recordVisit({
+      visitorId,
+      deviceType,
+      os,
+      browser,
+      deviceLabel,
+      screenSize,
+      referrerHost,
+    });
+
+    const tehranTime = formatTehranTime();
+    const notifyVisits =
+      (process.env.TELEGRAM_NOTIFY_VISITS ?? 'true').trim().toLowerCase() !== 'false';
     let telegramSent = false;
 
     if (notifyVisits) {
@@ -445,7 +563,7 @@ async function startServer() {
         `📐 صفحه نمایش: <code>${escapeHtml(screenSize)}</code>`,
         `🌐 منبع: <code>${escapeHtml(referrerHost)}</code>`,
         `🕒 زمان: ${escapeHtml(tehranTime)}`,
-        `🔢 بازدید نشست فعلی سرور: <b>${toPersianCount(runtimeTotalVisits)}</b> (دستگاه یکتا: <b>${toPersianCount(runtimeUniqueVisitors.size)}</b>)`,
+        `🗄 کل بازدید ثبت‌شده در SQLite: <b>${toPersianCount(totalVisits)}</b> (دستگاه یکتا: <b>${toPersianCount(uniqueVisitors)}</b>)`,
       ].join('\n');
 
       try {
@@ -461,12 +579,14 @@ async function startServer() {
 
     res.status(200).json({
       ok: true,
-      visitNumber: runtimeTotalVisits,
+      visitId,
+      visitNumber: totalVisits,
+      uniqueVisitors,
       telegramSent,
     });
   });
 
-  // Register customer phone number (Telegram Bot + optional Email / Google Sheets)
+  // 2. Save customer phone lead into SQLite + send Telegram / optional Sheet & Email
   app.post('/api/register-phone', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(phoneRateLimitMap, clientIp, PHONE_RATE_MAX_REQUESTS)) {
@@ -489,12 +609,22 @@ async function startServer() {
     const deviceLabel = sanitizeText(req.body?.deviceLabel, 80, 'نامشخص');
     const tehranTime = formatTehranTime();
 
+    const { lead, isDuplicate, totalLeads } = upsertPhoneLead({
+      phone,
+      deviceLabel,
+      source: 'yalda_pomegranate',
+    });
+
     const telegramPhoneMsg = [
       '🍉 <b>شماره جدید مشتری · لی‌لی کیدز (شب یلدا ۱۴۰۵)</b>',
       '',
       `📞 شماره موبایل: <code>${escapeHtml(phone)}</code>`,
       `📱 دستگاه: ${escapeHtml(deviceLabel)}`,
       `🕒 زمان ثبت: ${escapeHtml(tehranTime)}`,
+      isDuplicate
+        ? `🔁 وضعیت: ثبت مجدد (دفعه ${toPersianCount(lead.submitCount)})`
+        : '🆕 وضعیت: مشتری جدید',
+      `🗄 کل شماره‌های SQLite: <b>${toPersianCount(totalLeads)}</b>`,
     ].join('\n');
 
     const [telegramOutcome, sheetOutcome, emailOutcome] = await Promise.allSettled([
@@ -503,52 +633,191 @@ async function startServer() {
       sendPhoneNotificationEmail(phone, tehranTime),
     ]);
 
-    const telegramSent = telegramOutcome.status === 'fulfilled' && telegramOutcome.value.sent;
-    const savedToSheet = sheetOutcome.status === 'fulfilled' && sheetOutcome.value.saved;
-    const emailed = emailOutcome.status === 'fulfilled' && emailOutcome.value.sent;
+    const telegramSent =
+      telegramOutcome.status === 'fulfilled' && telegramOutcome.value.sent;
+    const savedToSheet =
+      sheetOutcome.status === 'fulfilled' && sheetOutcome.value.saved;
+    const emailed =
+      emailOutcome.status === 'fulfilled' && emailOutcome.value.sent;
 
     if (telegramOutcome.status === 'rejected') {
       console.error(
         'Failed to send phone lead to Telegram:',
-        telegramOutcome.reason instanceof Error ? telegramOutcome.reason.message : 'Unknown error'
+        telegramOutcome.reason instanceof Error
+          ? telegramOutcome.reason.message
+          : 'Unknown error'
       );
     }
     if (sheetOutcome.status === 'rejected') {
       console.error(
         'Failed to save Yalda phone to central Google Sheet:',
-        sheetOutcome.reason instanceof Error ? sheetOutcome.reason.message : 'Unknown error'
+        sheetOutcome.reason instanceof Error
+          ? sheetOutcome.reason.message
+          : 'Unknown error'
       );
     }
     if (emailOutcome.status === 'rejected') {
       console.error(
         'Failed to send Yalda phone notification email:',
-        emailOutcome.reason instanceof Error ? emailOutcome.reason.message : 'Unknown error'
+        emailOutcome.reason instanceof Error
+          ? emailOutcome.reason.message
+          : 'Unknown error'
       );
-    }
-
-    const anyConfiguredFailedWithoutDelivery =
-      (telegramOutcome.status === 'rejected' ||
-        sheetOutcome.status === 'rejected' ||
-        emailOutcome.status === 'rejected') &&
-      !telegramSent &&
-      !savedToSheet &&
-      !emailed;
-
-    if (anyConfiguredFailedWithoutDelivery) {
-      res.status(502).json({
-        ok: false,
-        error: 'در ثبت شماره مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
-      });
-      return;
     }
 
     res.status(200).json({
       ok: true,
       phone,
+      leadId: lead.id,
+      totalLeads,
+      isDuplicate,
+      savedToDb: true,
       telegramSent,
       savedToSheet,
       emailed,
     });
+  });
+
+  // 3. Admin auth status & first-run passcode claim / login (SQLite-backed)
+  app.get('/api/admin/auth-status', (_req: Request, res: Response) => {
+    const mode = getAdminAuthMode();
+    res.status(200).json({
+      ok: true,
+      configured: mode !== 'unclaimed',
+      mode,
+    });
+  });
+
+  app.post('/api/admin/setup', (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(adminAuthRateLimitMap, clientIp, ADMIN_AUTH_MAX_REQUESTS)) {
+      res.status(429).json({
+        ok: false,
+        error: 'تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد امتحان کنید.',
+      });
+      return;
+    }
+
+    if (getAdminAuthMode() !== 'unclaimed') {
+      res.status(403).json({
+        ok: false,
+        error: 'رمز مدیر قبلاً تنظیم شده است.',
+      });
+      return;
+    }
+
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+    if (passcode.length < 6 || passcode.length > 128) {
+      res.status(400).json({
+        ok: false,
+        error: 'رمز عبور باید حداقل ۶ کاراکتر باشد.',
+      });
+      return;
+    }
+
+    const passwordHash = hashPassword(passcode);
+    const claimed = claimAdminPasswordHashIfUnset(passwordHash);
+    if (!claimed) {
+      res.status(409).json({
+        ok: false,
+        error: 'رمز مدیر هم‌اکنون توسط درخواست دیگری ثبت شد.',
+      });
+      return;
+    }
+
+    const token = createAdminSessionToken();
+    res.status(200).json({ ok: true, token });
+  });
+
+  app.post('/api/admin/login', (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(adminAuthRateLimitMap, clientIp, ADMIN_AUTH_MAX_REQUESTS)) {
+      res.status(429).json({
+        ok: false,
+        error: 'تعداد تلاش‌های ورود بیش از حد مجاز است. کمی بعد امتحان کنید.',
+      });
+      return;
+    }
+
+    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
+    if (!passcode) {
+      res.status(400).json({ ok: false, error: 'لطفاً رمز عبور مدیر را وارد کنید.' });
+      return;
+    }
+
+    const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+    let valid = false;
+
+    if (envPasscode) {
+      valid = verifyEnvPasscode(passcode, envPasscode);
+    } else {
+      const storedHash = getClaimedAdminPasswordHash();
+      if (!storedHash) {
+        res.status(409).json({
+          ok: false,
+          error: 'هنوز رمز مدیر تنظیم نشده است.',
+        });
+        return;
+      }
+      valid = verifyScryptPassword(passcode, storedHash);
+    }
+
+    if (!valid) {
+      res.status(401).json({ ok: false, error: 'رمز عبور اشتباه است.' });
+      return;
+    }
+
+    const token = createAdminSessionToken();
+    res.status(200).json({ ok: true, token });
+  });
+
+  // 4. Protected SQLite Admin Analytics & Leads Management
+  app.get('/api/admin/analytics', requireAdminAuth, (_req: Request, res: Response) => {
+    const summary = getAnalyticsSummary();
+    res.status(200).json({ ok: true, summary });
+  });
+
+  app.patch('/api/admin/leads/:id', requireAdminAuth, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'شناسه شماره نامعتبر است.' });
+      return;
+    }
+
+    const rawStatus = req.body?.status;
+    if (rawStatus !== 'new' && rawStatus !== 'contacted') {
+      res.status(400).json({ ok: false, error: 'وضعیت ارسالی نامعتبر است.' });
+      return;
+    }
+
+    const updated = updatePhoneLeadStatus(id, rawStatus as LeadStatus);
+    if (!updated) {
+      res.status(404).json({ ok: false, error: 'شماره مورد نظر پیدا نشد.' });
+      return;
+    }
+
+    res.status(200).json({ ok: true, lead: updated });
+  });
+
+  app.delete('/api/admin/leads/:id', requireAdminAuth, (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      res.status(400).json({ ok: false, error: 'شناسه شماره نامعتبر است.' });
+      return;
+    }
+
+    const deleted = deletePhoneLead(id);
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'شماره مورد نظر پیدا نشد.' });
+      return;
+    }
+
+    res.status(200).json({ ok: true, id });
+  });
+
+  // Explicit 404 JSON for unknown /api routes
+  app.all('/api/*', (_req: Request, res: Response) => {
+    res.status(404).json({ ok: false, error: 'API route not found' });
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -567,7 +836,9 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+    console.log(
+      `Server running on http://0.0.0.0:${PORT} (SQLite: ${getSqliteFilePath()})`
+    );
   });
 }
 

@@ -1,17 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import {
-  collection,
-  query,
-  orderBy,
-  limit,
-  getDocs,
-  getCountFromServer,
-  doc,
-  updateDoc,
-  deleteDoc,
-  type Timestamp,
-} from 'firebase/firestore';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   BarChart3,
@@ -27,25 +14,11 @@ import {
   Trash2,
   CheckCircle2,
   Clock,
-  ShieldAlert,
+  Lock,
+  KeyRound,
   Loader2,
-  ExternalLink,
-  AlertTriangle,
+  Database,
 } from 'lucide-react';
-import {
-  auth,
-  db,
-  adminSignIn,
-  adminSignInWithRedirect,
-  checkAdminRedirectResult,
-  adminSignOut,
-  isAuthorizedAdminUser,
-  detectInAppBrowser,
-  detectIframe,
-  getFriendlyAuthError,
-  OperationType,
-  handleFirestoreError,
-} from '../lib/firebase';
 import { toPersianDigits } from '../data/tierData';
 
 interface AdminAnalyticsModalProps {
@@ -55,28 +28,48 @@ interface AdminAnalyticsModalProps {
 }
 
 interface VisitRecord {
-  id: string;
+  id: number;
+  visitorId: string;
   deviceType: 'mobile' | 'tablet' | 'desktop';
   os: string;
   browser: string;
   deviceLabel: string;
   screenSize: string;
-  visitorId: string;
   referrerHost: string;
-  createdAt?: Timestamp | null;
+  createdAt: number;
 }
 
 interface PhoneLeadRecord {
-  id: string;
+  id: number;
   phone: string;
   deviceLabel: string;
   source: string;
   status: 'new' | 'contacted';
-  createdAt?: Timestamp | null;
+  submitCount: number;
+  createdAt: number;
+  updatedAt: number;
 }
 
-function formatTehranDate(ts?: Timestamp | null): string {
-  if (!ts || typeof ts.toDate !== 'function') return 'لحظاتی پیش';
+interface BreakdownItem {
+  label: string;
+  count: number;
+}
+
+interface AnalyticsSummary {
+  totalVisits: number;
+  uniqueVisitors: number;
+  totalLeads: number;
+  mobileVisits: number;
+  desktopVisits: number;
+  tabletVisits: number;
+  osBreakdown: BreakdownItem[];
+  browserBreakdown: BreakdownItem[];
+  recentVisits: VisitRecord[];
+  leads: PhoneLeadRecord[];
+}
+
+function formatTehranDate(epochMs?: number | null): string {
+  if (!epochMs) return '—';
   try {
     return new Intl.DateTimeFormat('fa-IR', {
       month: 'short',
@@ -84,7 +77,7 @@ function formatTehranDate(ts?: Timestamp | null): string {
       hour: '2-digit',
       minute: '2-digit',
       timeZone: 'Asia/Tehran',
-    }).format(ts.toDate());
+    }).format(new Date(epochMs));
   } catch {
     return '—';
   }
@@ -100,108 +93,91 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
   onClose,
   themeMode,
 }) => {
-  const [authReady, setAuthReady] = useState(false);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [authError, setAuthError] = useState<{ message: string; code?: string } | null>(null);
+  const [authMode, setAuthMode] = useState<'loading' | 'unclaimed' | 'env' | 'claimed'>('loading');
+  // Session token lives strictly in React memory (never persisted to localStorage/sessionStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [confirmPasscodeInput, setConfirmPasscodeInput] = useState('');
+  const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
+  const [authError, setAuthError] = useState('');
 
   const [activeTab, setActiveTab] = useState<'visits' | 'leads'>('visits');
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState('');
 
-  const [totalVisitsCount, setTotalVisitsCount] = useState<number>(0);
-  const [totalLeadsCount, setTotalLeadsCount] = useState<number>(0);
-  const [visits, setVisits] = useState<VisitRecord[]>([]);
-  const [leads, setLeads] = useState<PhoneLeadRecord[]>([]);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
+  const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [updatingLeadId, setUpdatingLeadId] = useState<number | null>(null);
 
   const isLight = themeMode === 'light';
-  const isAdmin = isAuthorizedAdminUser(currentUser);
-  const inAppBrowser = useMemo(() => detectInAppBrowser(), []);
-  const inIframe = useMemo(() => detectIframe(), []);
 
-  useEffect(() => {
-    void checkAdminRedirectResult().catch((err) => {
-      const info = getFriendlyAuthError(err);
-      setAuthError({ message: info.message, code: info.code });
-    });
-
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-      setAuthReady(true);
-    });
-    return () => unsubscribe();
+  const checkAuthStatus = useCallback(async () => {
+    setAuthMode('loading');
+    setAuthError('');
+    try {
+      const res = await fetch('/api/admin/auth-status');
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        mode?: 'env' | 'claimed' | 'unclaimed';
+      };
+      if (res.ok && data.ok && data.mode) {
+        setAuthMode(data.mode);
+      } else {
+        setAuthMode('claimed');
+      }
+    } catch {
+      setAuthMode('claimed');
+      setAuthError('امکان ارتباط با سرور برقرار نشد.');
+    }
   }, []);
 
-  const loadAnalytics = useCallback(async () => {
-    if (!authReady || !isAuthorizedAdminUser(auth.currentUser)) return;
+  const loadAnalytics = useCallback(async (tokenOverride?: string) => {
+    const token = tokenOverride ?? adminToken;
+    if (!token) return;
+
     setLoadingData(true);
     setDataError('');
 
     try {
-      const visitsRef = collection(db, 'app_visits');
-      const leadsRef = collection(db, 'phone_leads');
+      const res = await fetch('/api/admin/analytics', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      let visitsTotal = 0;
-      let leadsTotal = 0;
-
-      try {
-        const [vCountSnap, lCountSnap] = await Promise.all([
-          getCountFromServer(visitsRef),
-          getCountFromServer(leadsRef),
-        ]);
-        visitsTotal = vCountSnap.data().count;
-        leadsTotal = lCountSnap.data().count;
-      } catch (err) {
-        handleFirestoreError(err, OperationType.LIST, 'app_visits|phone_leads');
+      if (res.status === 401) {
+        setAdminToken(null);
+        setSummary(null);
+        setAuthError('نشست مدیریت منقضی شده است. لطفاً دوباره وارد شوید.');
+        return;
       }
 
-      let visitDocs: VisitRecord[] = [];
-      try {
-        const visitsQuery = query(visitsRef, orderBy('createdAt', 'desc'), limit(250));
-        const visitsSnap = await getDocs(visitsQuery);
-        visitDocs = visitsSnap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<VisitRecord, 'id'>),
-        }));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.LIST, 'app_visits');
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        summary?: AnalyticsSummary;
+      };
+
+      if (!res.ok || !data.ok || !data.summary) {
+        setDataError(data.error || 'خطا در دریافت اطلاعات از دیتابیس SQLite.');
+        return;
       }
 
-      let leadDocs: PhoneLeadRecord[] = [];
-      try {
-        const leadsQuery = query(leadsRef, orderBy('createdAt', 'desc'), limit(250));
-        const leadsSnap = await getDocs(leadsQuery);
-        leadDocs = leadsSnap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<PhoneLeadRecord, 'id'>),
-        }));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.LIST, 'phone_leads');
-      }
-
-      setTotalVisitsCount(visitsTotal);
-      setTotalLeadsCount(leadsTotal);
-      setVisits(visitDocs);
-      setLeads(leadDocs);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
-      setDataError(
-        msg.includes('Missing or insufficient permissions')
-          ? 'حساب گوگل شما تایید شد اما مجوز خواندن دیتابیس را نداشت. ایمیل اکانت را بررسی کنید.'
-          : 'خطا در دریافت اطلاعات از دیتابیس. لطفاً اتصال اینترنت و دکمه بروزرسانی را امتحان کنید.'
-      );
+      setSummary(data.summary);
+    } catch {
+      setDataError('خطا در دریافت اطلاعات از سرور.');
     } finally {
       setLoadingData(false);
     }
-  }, [authReady]);
+  }, [adminToken]);
 
   useEffect(() => {
-    if (isOpen && authReady && isAdmin) {
+    if (!isOpen) return;
+    if (!adminToken) {
+      void checkAuthStatus();
+    } else {
       void loadAnalytics();
     }
-  }, [isOpen, authReady, isAdmin, loadAnalytics]);
+  }, [isOpen, adminToken, checkAuthStatus, loadAnalytics]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -212,121 +188,209 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  const stats = useMemo(() => {
-    const uniqueVisitors = new Set(visits.map((v) => v.visitorId)).size;
-    const deviceCounts: Record<'mobile' | 'desktop' | 'tablet', number> = {
-      mobile: 0,
-      desktop: 0,
-      tablet: 0,
-    };
-    const osCounts = new Map<string, number>();
-    const browserCounts = new Map<string, number>();
-
-    for (const v of visits) {
-      if (v.deviceType in deviceCounts) {
-        deviceCounts[v.deviceType] += 1;
-      }
-      osCounts.set(v.os, (osCounts.get(v.os) || 0) + 1);
-      browserCounts.set(v.browser, (browserCounts.get(v.browser) || 0) + 1);
-    }
-
-    const sortEntries = (map: Map<string, number>) =>
-      Array.from(map.entries()).sort((a, b) => b[1] - a[1]);
-
-    return {
-      uniqueVisitors,
-      deviceCounts,
-      osList: sortEntries(osCounts),
-      browserList: sortEntries(browserCounts),
-    };
-  }, [visits]);
-
   if (!isOpen) return null;
 
-  const handleSignIn = async () => {
-    setAuthError(null);
-    setIsLoggingIn(true);
-    try {
-      await adminSignIn();
-    } catch (err) {
-      console.error('Admin Google sign-in error:', err);
-      const info = getFriendlyAuthError(err);
-      setAuthError({ message: info.message, code: info.code });
+  const handleSetupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingAuth) return;
 
-      if (info.shouldFallbackToRedirect && !inIframe) {
-        try {
-          await adminSignInWithRedirect();
-          return;
-        } catch (redirectErr) {
-          const redirectInfo = getFriendlyAuthError(redirectErr);
-          setAuthError({ message: redirectInfo.message, code: redirectInfo.code });
-        }
+    const pass = passcodeInput.trim();
+    if (pass.length < 6) {
+      setAuthError('رمز عبور مدیر باید حداقل ۶ کاراکتر باشد.');
+      return;
+    }
+    if (pass !== confirmPasscodeInput.trim()) {
+      setAuthError('رمز عبور و تکرار آن یکسان نیستند.');
+      return;
+    }
+
+    setAuthError('');
+    setIsSubmittingAuth(true);
+
+    try {
+      const res = await fetch('/api/admin/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: pass }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        token?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.token) {
+        setAuthError(data.error || 'ثبت رمز مدیر انجام نشد.');
+        await checkAuthStatus();
+        return;
       }
+
+      setPasscodeInput('');
+      setConfirmPasscodeInput('');
+      setAuthMode('claimed');
+      setAdminToken(data.token);
+      void loadAnalytics(data.token);
+    } catch {
+      setAuthError('خطا در اتصال به سرور.');
     } finally {
-      setIsLoggingIn(false);
+      setIsSubmittingAuth(false);
     }
   };
 
-  const handleRedirectSignIn = async () => {
-    setAuthError(null);
-    setIsLoggingIn(true);
-    try {
-      await adminSignInWithRedirect();
-    } catch (err) {
-      const info = getFriendlyAuthError(err);
-      setAuthError({ message: info.message, code: info.code });
-      setIsLoggingIn(false);
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmittingAuth) return;
+
+    const pass = passcodeInput.trim();
+    if (!pass) {
+      setAuthError('لطفاً رمز عبور مدیر را وارد کنید.');
+      return;
     }
+
+    setAuthError('');
+    setIsSubmittingAuth(true);
+
+    try {
+      const res = await fetch('/api/admin/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: pass }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        token?: string;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.token) {
+        setAuthError(data.error || 'رمز عبور اشتباه است.');
+        return;
+      }
+
+      setPasscodeInput('');
+      setAdminToken(data.token);
+      void loadAnalytics(data.token);
+    } catch {
+      setAuthError('خطا در اتصال به سرور.');
+    } finally {
+      setIsSubmittingAuth(false);
+    }
+  };
+
+  const handleSignOut = () => {
+    setAdminToken(null);
+    setSummary(null);
+    setPasscodeInput('');
+    setAuthError('');
   };
 
   const handleToggleLeadStatus = async (item: PhoneLeadRecord) => {
+    if (!adminToken) return;
     const nextStatus: 'new' | 'contacted' = item.status === 'new' ? 'contacted' : 'new';
     setUpdatingLeadId(item.id);
+    setDataError('');
+
     try {
-      await updateDoc(doc(db, 'phone_leads', item.id), { status: nextStatus });
-      setLeads((prev) =>
-        prev.map((row) => (row.id === item.id ? { ...row, status: nextStatus } : row))
-      );
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.UPDATE, `phone_leads/${item.id}`);
-      } catch {
-        setDataError('بروزرسانی وضعیت شماره انجام نشد.');
+      const res = await fetch(`/api/admin/leads/${item.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+
+      if (res.status === 401) {
+        handleSignOut();
+        return;
       }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        lead?: PhoneLeadRecord;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.lead) {
+        setDataError(data.error || 'بروزرسانی وضعیت شماره انجام نشد.');
+        return;
+      }
+
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              leads: prev.leads.map((row) => (row.id === item.id ? data.lead! : row)),
+            }
+          : prev
+      );
+    } catch {
+      setDataError('بروزرسانی وضعیت شماره انجام نشد.');
     } finally {
       setUpdatingLeadId(null);
     }
   };
 
-  const handleDeleteLead = async (leadId: string) => {
+  const handleDeleteLead = async (leadId: number) => {
+    if (!adminToken) return;
     setUpdatingLeadId(leadId);
+    setDataError('');
+
     try {
-      await deleteDoc(doc(db, 'phone_leads', leadId));
-      setLeads((prev) => prev.filter((row) => row.id !== leadId));
-      setTotalLeadsCount((prev) => Math.max(0, prev - 1));
-      setConfirmDeleteId(null);
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.DELETE, `phone_leads/${leadId}`);
-      } catch {
-        setDataError('حذف شماره انجام نشد.');
+      const res = await fetch(`/api/admin/leads/${leadId}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+        },
+      });
+
+      if (res.status === 401) {
+        handleSignOut();
+        return;
       }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok) {
+        setDataError(data.error || 'حذف شماره انجام نشد.');
+        return;
+      }
+
+      setSummary((prev) =>
+        prev
+          ? {
+              ...prev,
+              totalLeads: Math.max(0, prev.totalLeads - 1),
+              leads: prev.leads.filter((row) => row.id !== leadId),
+            }
+          : prev
+      );
+      setConfirmDeleteId(null);
+    } catch {
+      setDataError('حذف شماره انجام نشد.');
     } finally {
       setUpdatingLeadId(null);
     }
   };
 
   const handleExportCsv = () => {
-    if (leads.length === 0) return;
-    const header = ['شماره موبایل', 'وضعیت', 'دستگاه', 'تاریخ ثبت'];
-    const rows = leads.map((item) => [
+    if (!summary || summary.leads.length === 0) return;
+    const header = ['شماره موبایل', 'وضعیت', 'تعداد ثبت', 'دستگاه', 'تاریخ ثبت'];
+    const rows = summary.leads.map((item) => [
       escapeCsvCell(`\t${item.phone}`),
       escapeCsvCell(item.status === 'contacted' ? 'تماس گرفته شد' : 'جدید'),
+      escapeCsvCell(String(item.submitCount || 1)),
       escapeCsvCell(item.deviceLabel || 'نامشخص'),
-      escapeCsvCell(formatTehranDate(item.createdAt)),
+      escapeCsvCell(formatTehranDate(item.updatedAt || item.createdAt)),
     ]);
 
-    const csvContent = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csvContent =
+      '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -338,8 +402,11 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const sampleSize = visits.length || 1;
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const totalVisits = summary?.totalVisits ?? 0;
+  const uniqueVisitors = summary?.uniqueVisitors ?? 0;
+  const totalLeads = summary?.totalLeads ?? 0;
+  const visitsDenominator = totalVisits || 1;
+  const mobilePct = Math.round(((summary?.mobileVisits ?? 0) / visitsDenominator) * 100);
 
   return (
     <div
@@ -364,17 +431,21 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
               <BarChart3 className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <h2 id="admin-analytics-title" className="text-sm sm:text-base font-black">
-                پنل آمار بازدید و مشتریان · لی‌لی کیدز
+              <h2 id="admin-analytics-title" className="text-sm sm:text-base font-black flex items-center gap-2">
+                <span>پنل آمار بازدید و مشتریان · لی‌لی کیدز</span>
+                <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 text-[10px] font-bold">
+                  <Database className="w-3 h-3" />
+                  SQLite
+                </span>
               </h2>
               <p className="text-[11px] text-rose-200/80">
-                آمار باز شدن اپ، تفکیک دستگاه‌ها و شماره‌های ثبت‌شده
+                ذخیره دائمی بازدیدها، تفکیک دستگاه‌ها و شماره‌های مشتریان در سرور
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {isAdmin && (
+            {adminToken && (
               <>
                 <button
                   type="button"
@@ -388,7 +459,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => void adminSignOut()}
+                  onClick={handleSignOut}
                   className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600/40 text-xs font-bold flex items-center gap-1 cursor-pointer"
                   title="خروج مدیر"
                 >
@@ -411,113 +482,138 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-          {!authReady ? (
-            <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm opacity-80">
-              <Loader2 className="w-6 h-6 animate-spin text-rose-500" />
-              <span>در حال بررسی وضعیت ورود...</span>
-            </div>
-          ) : !currentUser ? (
-            <div className="max-w-md mx-auto py-6 text-center space-y-4">
-              <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
-                <BarChart3 className="w-7 h-7 text-rose-400" />
+          {!adminToken ? (
+            authMode === 'loading' ? (
+              <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm opacity-80">
+                <Loader2 className="w-6 h-6 animate-spin text-rose-500" />
+                <span>در حال بررسی وضعیت پنل مدیریت...</span>
               </div>
-              <div className="space-y-1.5">
-                <h3 className="text-base sm:text-lg font-black">ورود مخصوص مدیر فروشگاه</h3>
-                <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
-                  برای مشاهده تعداد باز شدن اپلیکیشن، نوع دستگاه کاربران و لیست شماره موبایل‌های ثبت‌شده با حساب گوگل مدیریت وارد شوید.
-                </p>
-              </div>
-
-              {inAppBrowser && (
-                <div className="p-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-300 text-xs leading-relaxed text-right flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>
-                    به نظر می‌رسد لینک را داخل مرورگر برنامه‌هایی مثل واتساپ، تلگرام یا اینستاگرام باز کرده‌اید. گوگل ورود داخل این مرورگرها را مسدود می‌کند؛ لطفاً لینک را با مرورگر اصلی <strong>Chrome</strong> یا <strong>Safari</strong> باز کنید.
-                  </span>
-                </div>
-              )}
-
-              {authError && (
-                <div className="p-3 rounded-2xl border border-rose-500/40 bg-rose-500/10 text-rose-300 text-xs leading-relaxed space-y-1 text-right">
-                  <p className="font-semibold">{authError.message}</p>
-                  {authError.code && (
-                    <p dir="ltr" className="text-[11px] opacity-80 text-left">
-                      Error code: {authError.code}
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={handleSignIn}
-                  disabled={isLoggingIn}
-                  dir="ltr"
-                  className="w-full flex items-center justify-center gap-2.5 bg-white hover:bg-stone-100 text-[#1f1f1f] border border-stone-300 rounded-xl py-3 px-4 text-sm font-bold shadow-sm transition-all cursor-pointer disabled:opacity-70"
-                >
-                  <div className="w-5 h-5 shrink-0">
-                    <svg viewBox="0 0 48 48" className="w-5 h-5">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                    </svg>
+            ) : authMode === 'unclaimed' ? (
+              <form onSubmit={handleSetupSubmit} className="max-w-md mx-auto py-4 space-y-4">
+                <div className="text-center space-y-2">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+                    <KeyRound className="w-7 h-7 text-amber-400" />
                   </div>
-                  <span>{isLoggingIn ? 'در حال اتصال...' : 'ورود مدیر با Google'}</span>
+                  <h3 className="text-base sm:text-lg font-black">
+                    تنظیم رمز عبور پنل مدیریت (اولین ورود)
+                  </h3>
+                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
+                    یک رمز عبور اختصاصی برای مشاهده آمار و شماره‌های ذخیره شده در SQLite انتخاب کنید. این رمز به صورت امن در سرور ذخیره می‌شود.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold mb-1">رمز عبور مدیر (حداقل ۶ کاراکتر)</label>
+                    <input
+                      type="password"
+                      dir="ltr"
+                      value={passcodeInput}
+                      onChange={(e) => {
+                        setPasscodeInput(e.target.value);
+                        if (authError) setAuthError('');
+                      }}
+                      placeholder="••••••••"
+                      className={`w-full py-2.5 px-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
+                        isLight
+                          ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
+                          : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
+                      }`}
+                      autoFocus
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold mb-1">تکرار رمز عبور</label>
+                    <input
+                      type="password"
+                      dir="ltr"
+                      value={confirmPasscodeInput}
+                      onChange={(e) => {
+                        setConfirmPasscodeInput(e.target.value);
+                        if (authError) setAuthError('');
+                      }}
+                      placeholder="••••••••"
+                      className={`w-full py-2.5 px-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
+                        isLight
+                          ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
+                          : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
+                      }`}
+                    />
+                  </div>
+                </div>
+
+                {authError && (
+                  <p className="text-xs font-semibold text-rose-500 text-center">{authError}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSubmittingAuth}
+                  className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {isSubmittingAuth ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>در حال ثبت رمز...</span>
+                    </>
+                  ) : (
+                    <span>ثبت رمز و ورود به پنل آمار</span>
+                  )}
                 </button>
+              </form>
+            ) : (
+              <form onSubmit={handleLoginSubmit} className="max-w-md mx-auto py-6 space-y-4">
+                <div className="text-center space-y-2">
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
+                    <Lock className="w-7 h-7 text-rose-400" />
+                  </div>
+                  <h3 className="text-base sm:text-lg font-black">ورود مخصوص مدیر فروشگاه</h3>
+                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
+                    برای مشاهده آمار بازدیدها و لیست شماره موبایل‌های ذخیره شده در SQLite رمز عبور مدیریت را وارد کنید (بدون نیاز به فیلترشکن).
+                  </p>
+                </div>
 
-                {!inIframe && (
-                  <button
-                    type="button"
-                    onClick={handleRedirectSignIn}
-                    disabled={isLoggingIn}
-                    className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                <div>
+                  <label className="block text-xs font-bold mb-1">رمز عبور مدیر</label>
+                  <input
+                    type="password"
+                    dir="ltr"
+                    value={passcodeInput}
+                    onChange={(e) => {
+                      setPasscodeInput(e.target.value);
+                      if (authError) setAuthError('');
+                    }}
+                    placeholder="••••••••"
+                    className={`w-full py-3 px-4 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
                       isLight
-                        ? 'text-stone-600 hover:bg-stone-100'
-                        : 'text-rose-200/75 hover:text-white hover:bg-white/5'
+                        ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
+                        : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
                     }`}
-                  >
-                    اگر پنجره گوگل باز نمی‌شود: ورود مستقیم (بدون پاپ‌آپ)
-                  </button>
+                    autoFocus
+                  />
+                </div>
+
+                {authError && (
+                  <p className="text-xs font-semibold text-rose-500 text-center">{authError}</p>
                 )}
 
-                {inIframe && currentUrl && (
-                  <a
-                    href={currentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`w-full py-2 px-3 rounded-xl text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 ${
-                      isLight
-                        ? 'text-rose-700 hover:bg-rose-50'
-                        : 'text-amber-300/90 hover:bg-white/5'
-                    }`}
-                  >
-                    <span>باز کردن پنل در تب مستقل مرورگر</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ) : !isAdmin ? (
-            <div className="max-w-md mx-auto py-8 text-center space-y-4">
-              <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-                <ShieldAlert className="w-7 h-7 text-amber-400" />
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-base font-black">دسترسی محدود به مدیر فروشگاه</h3>
-                <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
-                  حساب فعلی (<span dir="ltr" className="font-bold">{currentUser.email}</span>) مجوز مشاهده آمار فروشگاه را ندارد. لطفاً با ایمیل مدیر (<span dir="ltr" className="font-bold">amirbakhtiaridev1991@gmail.com</span>) وارد شوید.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => void adminSignOut()}
-                className="px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer"
-              >
-                خروج و ورود با حساب دیگر
-              </button>
-            </div>
+                <button
+                  type="submit"
+                  disabled={isSubmittingAuth}
+                  className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                >
+                  {isSubmittingAuth ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>در حال بررسی...</span>
+                    </>
+                  ) : (
+                    <span>ورود به پنل آمار</span>
+                  )}
+                </button>
+              </form>
+            )
           ) : (
             <>
               {dataError && (
@@ -534,7 +630,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     <Eye className="w-4 h-4 text-rose-400" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
-                    {toPersianDigits(totalVisitsCount)}
+                    {toPersianDigits(totalVisits)}
                   </div>
                 </div>
 
@@ -544,7 +640,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     <Users className="w-4 h-4 text-amber-400" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
-                    {toPersianDigits(stats.uniqueVisitors)}
+                    {toPersianDigits(uniqueVisitors)}
                   </div>
                 </div>
 
@@ -554,7 +650,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     <Phone className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
-                    {toPersianDigits(totalLeadsCount)}
+                    {toPersianDigits(totalLeads)}
                   </div>
                 </div>
 
@@ -564,7 +660,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     <Smartphone className="w-4 h-4 text-sky-400" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
-                    {toPersianDigits(Math.round((stats.deviceCounts.mobile / sampleSize) * 100))}٪
+                    {toPersianDigits(mobilePct)}٪
                   </div>
                 </div>
               </div>
@@ -583,7 +679,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                           : 'bg-white/5 text-rose-100/80 hover:bg-white/10'
                     }`}
                   >
-                    آمار دستگاه‌ها و بازدید ({toPersianDigits(totalVisitsCount)})
+                    آمار دستگاه‌ها و بازدید ({toPersianDigits(totalVisits)})
                   </button>
 
                   <button
@@ -597,11 +693,11 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                           : 'bg-white/5 text-rose-100/80 hover:bg-white/10'
                     }`}
                   >
-                    شماره موبایل مشتریان ({toPersianDigits(totalLeadsCount)})
+                    شماره موبایل مشتریان ({toPersianDigits(totalLeads)})
                   </button>
                 </div>
 
-                {leads.length > 0 && (
+                {summary && summary.leads.length > 0 && (
                   <button
                     type="button"
                     onClick={handleExportCsv}
@@ -617,7 +713,6 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 <div className="space-y-5">
                   {/* Device / OS / Browser Breakdown */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Device Form Factor */}
                     <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
                       <h3 className="text-xs font-black flex items-center gap-1.5">
                         <Smartphone className="w-4 h-4 text-rose-400" />
@@ -625,14 +720,13 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       </h3>
                       <div className="space-y-2.5 text-xs">
                         {[
-                          { key: 'mobile' as const, label: 'موبایل', icon: Smartphone },
-                          { key: 'desktop' as const, label: 'دسکتاپ / لپ‌تاپ', icon: Monitor },
-                          { key: 'tablet' as const, label: 'تبلت', icon: Tablet },
-                        ].map(({ key, label, icon: Icon }) => {
-                          const count = stats.deviceCounts[key];
-                          const pct = visits.length ? Math.round((count / visits.length) * 100) : 0;
+                          { count: summary?.mobileVisits ?? 0, label: 'موبایل', icon: Smartphone },
+                          { count: summary?.desktopVisits ?? 0, label: 'دسکتاپ / لپ‌تاپ', icon: Monitor },
+                          { count: summary?.tabletVisits ?? 0, label: 'تبلت', icon: Tablet },
+                        ].map(({ count, label, icon: Icon }) => {
+                          const pct = totalVisits ? Math.round((count / totalVisits) * 100) : 0;
                           return (
-                            <div key={key} className="space-y-1">
+                            <div key={label} className="space-y-1">
                               <div className="flex items-center justify-between">
                                 <span className="flex items-center gap-1.5 font-semibold">
                                   <Icon className="w-3.5 h-3.5 opacity-75" />
@@ -654,15 +748,14 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Operating Systems */}
                     <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
                       <h3 className="text-xs font-black">سیستم‌عامل‌ها</h3>
                       <div className="space-y-2 text-xs">
-                        {stats.osList.length === 0 ? (
+                        {!summary || summary.osBreakdown.length === 0 ? (
                           <p className="opacity-60">هنوز داده‌ای ثبت نشده است</p>
                         ) : (
-                          stats.osList.map(([osName, count]) => {
-                            const pct = visits.length ? Math.round((count / visits.length) * 100) : 0;
+                          summary.osBreakdown.map(({ label: osName, count }) => {
+                            const pct = totalVisits ? Math.round((count / totalVisits) * 100) : 0;
                             return (
                               <div key={osName} className="space-y-1">
                                 <div className="flex items-center justify-between">
@@ -684,15 +777,14 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Browsers */}
                     <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
                       <h3 className="text-xs font-black">مرورگرها</h3>
                       <div className="space-y-2 text-xs">
-                        {stats.browserList.length === 0 ? (
+                        {!summary || summary.browserBreakdown.length === 0 ? (
                           <p className="opacity-60">هنوز داده‌ای ثبت نشده است</p>
                         ) : (
-                          stats.browserList.map(([browserName, count]) => {
-                            const pct = visits.length ? Math.round((count / visits.length) * 100) : 0;
+                          summary.browserBreakdown.map(({ label: browserName, count }) => {
+                            const pct = totalVisits ? Math.round((count / totalVisits) * 100) : 0;
                             return (
                               <div key={browserName} className="space-y-1">
                                 <div className="flex items-center justify-between">
@@ -722,12 +814,12 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       <span className="text-[11px] opacity-65">نمایش تا ۳۰ مورد اخیر</span>
                     </div>
                     <div className="divide-y divide-rose-900/15 max-h-64 overflow-y-auto">
-                      {visits.length === 0 ? (
+                      {!summary || summary.recentVisits.length === 0 ? (
                         <div className="p-6 text-center text-xs opacity-65">
                           هنوز بازدیدی ثبت نشده است.
                         </div>
                       ) : (
-                        visits.slice(0, 30).map((v) => (
+                        summary.recentVisits.slice(0, 30).map((v) => (
                           <div
                             key={v.id}
                             className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
@@ -752,19 +844,19 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
               ) : (
                 /* Phone Leads Table */
                 <div className={`rounded-2xl border overflow-hidden ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                  {leads.length === 0 ? (
+                  {!summary || summary.leads.length === 0 ? (
                     <div className="p-8 text-center text-xs opacity-70">
                       هنوز شماره‌ای از طرف مشتریان ثبت نشده است.
                     </div>
                   ) : (
                     <div className="divide-y divide-rose-900/15">
-                      {leads.map((item) => (
+                      {summary.leads.map((item) => (
                         <div
                           key={item.id}
                           className="p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 text-xs"
                         >
                           <div className="space-y-1">
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2.5 flex-wrap">
                               <a
                                 href={`tel:${item.phone}`}
                                 dir="ltr"
@@ -787,11 +879,16 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                   {item.status === 'contacted' ? 'تماس گرفته شد' : 'جدید'}
                                 </span>
                               </button>
+                              {item.submitCount > 1 && (
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                                  {toPersianDigits(item.submitCount)} بار ثبت
+                                </span>
+                              )}
                             </div>
                             <div className="text-[11px] opacity-70 flex flex-wrap items-center gap-2">
                               <span>{item.deviceLabel}</span>
                               <span>·</span>
-                              <span>{formatTehranDate(item.createdAt)}</span>
+                              <span>{formatTehranDate(item.updatedAt || item.createdAt)}</span>
                             </div>
                           </div>
 

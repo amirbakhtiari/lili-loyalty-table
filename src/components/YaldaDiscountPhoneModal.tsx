@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, Smartphone, Sparkles, CheckCircle2, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
+import {
+  X,
+  Smartphone,
+  Sparkles,
+  CheckCircle2,
+  ArrowRight,
+  Loader2,
+  ShieldCheck,
+} from 'lucide-react';
 import { toPersianDigits } from '../data/tierData';
-import { detectDeviceDetails, savePhoneLeadToFirestore } from '../services/visitTracker';
+import { detectDeviceDetails } from '../services/visitTracker';
 
 interface YaldaDiscountPhoneModalProps {
   isOpen: boolean;
@@ -81,47 +89,22 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
     try {
       const details = detectDeviceDetails();
 
-      const serverReq = fetch('/api/register-phone', {
+      const res = await fetch('/api/register-phone', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: cleaned,
           deviceLabel: details.deviceLabel,
         }),
-      }).then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          error?: string;
-        };
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'Server registration failed');
-        }
-        return data;
       });
 
-      const firestoreReq = Promise.race([
-        savePhoneLeadToFirestore(cleaned),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('Firestore timeout')), 5000)
-        ),
-      ]);
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
 
-      const [serverOutcome, firestoreOutcome] = await Promise.allSettled([
-        serverReq,
-        firestoreReq,
-      ]);
-
-      if (
-        serverOutcome.status === 'rejected' &&
-        firestoreOutcome.status === 'rejected'
-      ) {
-        const serverErrMsg =
-          serverOutcome.reason instanceof Error ? serverOutcome.reason.message : '';
-        setError(
-          serverErrMsg && serverErrMsg !== 'Server registration failed'
-            ? serverErrMsg
-            : 'در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.'
-        );
+      if (!res.ok || !data.ok) {
+        setError(data.error || 'در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.');
         return;
       }
 

@@ -51,7 +51,6 @@ export function detectDeviceDetails(): DeviceDetails {
   const clampDim = (n: number) => Math.min(Math.max(Math.round(n) || 360, 100), 99999);
   const screenSize = `${clampDim(width)}x${clampDim(height)}`;
 
-  // OS detection
   let os = 'Other';
   if (/iPhone|iPad|iPod/i.test(ua)) {
     os = 'iOS';
@@ -65,7 +64,6 @@ export function detectDeviceDetails(): DeviceDetails {
     os = 'Linux';
   }
 
-  // Device type detection
   let deviceType: DeviceType = 'desktop';
   if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua))) {
     deviceType = 'tablet';
@@ -73,7 +71,6 @@ export function detectDeviceDetails(): DeviceDetails {
     deviceType = 'mobile';
   }
 
-  // Browser detection
   let browser = 'Other';
   if (/SamsungBrowser/i.test(ua)) {
     browser = 'Samsung Internet';
@@ -128,21 +125,36 @@ export async function trackAppVisitOnce(): Promise<void> {
   const visitorId = getOrCreateVisitorId();
   const details = detectDeviceDetails();
 
-  try {
-    await setDoc(doc(db, 'app_visits', visitId), {
-      deviceType: details.deviceType,
-      os: details.os.slice(0, 32),
-      browser: details.browser.slice(0, 40),
-      deviceLabel: details.deviceLabel.slice(0, 80),
-      screenSize: details.screenSize,
+  // 1. Same-origin backend tracking (works in Iran without VPN -> sends Telegram alert)
+  const serverPromise = fetch('/api/track-visit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
       visitorId,
-      referrerHost: details.referrerHost.slice(0, 120),
-      createdAt: serverTimestamp(),
-    });
-  } catch (error) {
-    // Throw structured FirestoreErrorInfo for diagnostics; callers handle silently
+      deviceType: details.deviceType,
+      os: details.os,
+      browser: details.browser,
+      deviceLabel: details.deviceLabel,
+      screenSize: details.screenSize,
+      referrerHost: details.referrerHost,
+    }),
+  }).catch(() => {});
+
+  // 2. Firestore backup tracking (best-effort when Firebase is reachable)
+  const firestorePromise = setDoc(doc(db, 'app_visits', visitId), {
+    deviceType: details.deviceType,
+    os: details.os.slice(0, 32),
+    browser: details.browser.slice(0, 40),
+    deviceLabel: details.deviceLabel.slice(0, 80),
+    screenSize: details.screenSize,
+    visitorId,
+    referrerHost: details.referrerHost.slice(0, 120),
+    createdAt: serverTimestamp(),
+  }).catch((error) => {
     handleFirestoreError(error, OperationType.CREATE, `app_visits/${visitId}`);
-  }
+  });
+
+  await Promise.allSettled([serverPromise, firestorePromise]);
 }
 
 export async function savePhoneLeadToFirestore(phone: string): Promise<string> {

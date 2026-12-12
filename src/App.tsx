@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { YaldaHeroBanner } from './components/YaldaHeroBanner';
 import { ExactDiscountTable } from './components/ExactDiscountTable';
@@ -13,6 +13,19 @@ import { AdminAnalyticsModal } from './components/AdminAnalyticsModal';
 import { HAFEZ_FORTUNES, type HafezFortune } from './data/hafezData';
 import { trackAppVisitOnce } from './services/visitTracker';
 
+function buildShuffledDeck(excludeId?: number): number[] {
+  const indices = HAFEZ_FORTUNES.map((_, idx) => idx);
+  for (let i = indices.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [indices[i], indices[j]] = [indices[j], indices[i]];
+  }
+  if (excludeId !== undefined && indices.length > 1 && HAFEZ_FORTUNES[indices[0]].id === excludeId) {
+    const last = indices.length - 1;
+    [indices[0], indices[last]] = [indices[last], indices[0]];
+  }
+  return indices;
+}
+
 export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('dark');
   // Only shown once at the start of app launch
@@ -26,6 +39,7 @@ export default function App() {
     );
   });
   const [activeFortune, setActiveFortune] = useState<HafezFortune | null>(null);
+  const fortuneDeckRef = useRef<number[]>(buildShuffledDeck());
 
   useEffect(() => {
     void trackAppVisitOnce().catch(() => {
@@ -47,14 +61,15 @@ export default function App() {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  const drawRandomFortune = () => {
+  const drawRandomFortune = useCallback(() => {
     setActiveFortune((prev) => {
-      const pool = prev
-        ? HAFEZ_FORTUNES.filter((f) => f.id !== prev.id)
-        : HAFEZ_FORTUNES;
-      return pool[Math.floor(Math.random() * pool.length)];
+      if (fortuneDeckRef.current.length === 0) {
+        fortuneDeckRef.current = buildShuffledDeck(prev?.id);
+      }
+      const nextIdx = fortuneDeckRef.current.shift() ?? 0;
+      return HAFEZ_FORTUNES[nextIdx] ?? HAFEZ_FORTUNES[0];
     });
-  };
+  }, []);
 
   const isLight = themeMode === 'light';
 

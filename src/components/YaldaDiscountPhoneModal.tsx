@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { X, Smartphone, Sparkles, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react';
+import { X, Smartphone, Sparkles, CheckCircle2, ArrowRight, Loader2, ShieldCheck } from 'lucide-react';
 import { toPersianDigits } from '../data/tierData';
-import { savePhoneLeadToFirestore } from '../services/visitTracker';
+import { detectDeviceDetails, savePhoneLeadToFirestore } from '../services/visitTracker';
 
 interface YaldaDiscountPhoneModalProps {
   isOpen: boolean;
@@ -79,14 +79,51 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
     setIsSubmitting(true);
 
     try {
-      await savePhoneLeadToFirestore(cleaned);
+      const details = detectDeviceDetails();
 
-      // Optional non-blocking server notification (if email/webhook configured)
-      fetch('/api/register-phone', {
+      const serverReq = fetch('/api/register-phone', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: cleaned }),
-      }).catch(() => {});
+        body: JSON.stringify({
+          phone: cleaned,
+          deviceLabel: details.deviceLabel,
+        }),
+      }).then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+        };
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || 'Server registration failed');
+        }
+        return data;
+      });
+
+      const firestoreReq = Promise.race([
+        savePhoneLeadToFirestore(cleaned),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Firestore timeout')), 5000)
+        ),
+      ]);
+
+      const [serverOutcome, firestoreOutcome] = await Promise.allSettled([
+        serverReq,
+        firestoreReq,
+      ]);
+
+      if (
+        serverOutcome.status === 'rejected' &&
+        firestoreOutcome.status === 'rejected'
+      ) {
+        const serverErrMsg =
+          serverOutcome.reason instanceof Error ? serverOutcome.reason.message : '';
+        setError(
+          serverErrMsg && serverErrMsg !== 'Server registration failed'
+            ? serverErrMsg
+            : 'در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.'
+        );
+        return;
+      }
 
       try {
         localStorage.setItem(STORAGE_KEY, cleaned);
@@ -96,7 +133,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
 
       setSubmittedPhone(cleaned);
     } catch {
-      setError('در ثبت شماره مشکلی پیش آمد. لطفاً دوباره تلاش کنید.');
+      setError('اتصال به سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
     } finally {
       setIsSubmitting(false);
     }
@@ -271,6 +308,15 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                     {error}
                   </p>
                 )}
+
+                <p
+                  className={`flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold pt-1.5 ${
+                    isLight ? 'text-emerald-700' : 'text-emerald-300/90'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span>هیچ پیام تبلیغاتی برای شما ارسال نمی‌شود</span>
+                </p>
               </div>
 
               <button

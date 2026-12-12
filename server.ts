@@ -19,24 +19,34 @@ interface RateEntry {
   resetAt: number;
 }
 
-const rateLimitMap = new Map<string, RateEntry>();
+const phoneRateLimitMap = new Map<string, RateEntry>();
+const visitRateLimitMap = new Map<string, RateEntry>();
 const RATE_WINDOW_MS = 15 * 60 * 1000;
-const RATE_MAX_REQUESTS = 10;
+const PHONE_RATE_MAX_REQUESTS = 10;
+const VISIT_RATE_MAX_REQUESTS = 60;
 
-function checkRateLimit(ip: string): boolean {
+// In-memory runtime visit counters since server start
+let runtimeTotalVisits = 0;
+const runtimeUniqueVisitors = new Set<string>();
+
+function checkRateLimit(
+  map: Map<string, RateEntry>,
+  ip: string,
+  maxRequests: number
+): boolean {
   const now = Date.now();
-  if (rateLimitMap.size > 5000) {
-    rateLimitMap.clear();
+  if (map.size > 5000) {
+    map.clear();
   }
 
-  const entry = rateLimitMap.get(ip);
+  const entry = map.get(ip);
 
   if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    map.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
     return true;
   }
 
-  if (entry.count >= RATE_MAX_REQUESTS) {
+  if (entry.count >= maxRequests) {
     return false;
   }
 
@@ -69,12 +79,72 @@ function normalizeIranianPhone(raw: unknown): string | null {
   return normalized;
 }
 
+function sanitizeText(raw: unknown, maxLen: number, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.replace(/[\r\n\t]+/g, ' ').trim().slice(0, maxLen);
+  return cleaned || fallback;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 function formatTehranTime(): string {
   return new Intl.DateTimeFormat('fa-IR', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Tehran',
   }).format(new Date());
+}
+
+function toPersianCount(num: number): string {
+  const digits = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+  return String(num).replace(/\d/g, (d) => digits[Number(d)] ?? d);
+}
+
+async function sendTelegramMessage(
+  htmlText: string
+): Promise<{ configured: boolean; sent: boolean }> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.TELEGRAM_CHAT_ID?.trim();
+
+  if (!botToken || !chatId) {
+    return { configured: false, sent: false };
+  }
+
+  if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(botToken)) {
+    throw new Error('Invalid TELEGRAM_BOT_TOKEN format');
+  }
+
+  const response = await fetch(
+    `https://api.telegram.org/bot${botToken}/sendMessage`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: htmlText,
+        parse_mode: 'HTML',
+        disable_web_page_preview: true,
+      }),
+      signal: AbortSignal.timeout(10000),
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`Telegram Bot API error (${response.status})`);
+  }
+
+  const payload = (await response.json()) as { ok?: boolean };
+  if (!payload.ok) {
+    throw new Error('Telegram Bot API returned ok=false');
+  }
+
+  return { configured: true, sent: true };
 }
 
 function extractSpreadsheetId(rawInput: string): string | null {
@@ -150,7 +220,6 @@ async function savePhoneToCentralGoogleSheet(
   phone: string,
   tehranTime: string
 ): Promise<{ configured: boolean; saved: boolean; mode?: 'webhook' | 'service_account' }> {
-  // Option 1: Store owner's Google Apps Script Web App URL (zero GCP console setup)
   const webhookUrlRaw = process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim();
   if (webhookUrlRaw) {
     let parsed: URL;
@@ -191,7 +260,6 @@ async function savePhoneToCentralGoogleSheet(
     return { configured: true, saved: true, mode: 'webhook' };
   }
 
-  // Option 2: Google Service Account credentials shared on the store owner's Google Sheet
   const sheetIdRaw = process.env.GOOGLE_SHEET_ID?.trim();
   const serviceEmail = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL?.trim();
   const serviceKey = process.env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY?.trim();
@@ -343,9 +411,65 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '16kb' }));
 
+  // Track app opens and send summary to Telegram Bot (no customer VPN required)
+  app.post('/api/track-visit', async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(visitRateLimitMap, clientIp, VISIT_RATE_MAX_REQUESTS)) {
+      res.status(429).json({ ok: false });
+      return;
+    }
+
+    runtimeTotalVisits += 1;
+
+    const rawVisitorId = sanitizeText(req.body?.visitorId, 64, '');
+    if (rawVisitorId && /^[a-zA-Z0-9_-]{8,64}$/.test(rawVisitorId)) {
+      if (runtimeUniqueVisitors.size > 10000) {
+        runtimeUniqueVisitors.clear();
+      }
+      runtimeUniqueVisitors.add(rawVisitorId);
+    }
+
+    const deviceLabel = sanitizeText(req.body?.deviceLabel, 80, 'دستگاه نامشخص');
+    const screenSizeRaw = sanitizeText(req.body?.screenSize, 24, '');
+    const screenSize = /^\d{2,5}x\d{2,5}$/.test(screenSizeRaw) ? screenSizeRaw : 'نامشخص';
+    const referrerHost = sanitizeText(req.body?.referrerHost, 120, 'direct');
+    const tehranTime = formatTehranTime();
+
+    const notifyVisits = (process.env.TELEGRAM_NOTIFY_VISITS ?? 'true').trim().toLowerCase() !== 'false';
+    let telegramSent = false;
+
+    if (notifyVisits) {
+      const telegramMsg = [
+        '👀 <b>بازدید جدید اپلیکیشن لی‌لی کیدز</b>',
+        `📱 دستگاه: <b>${escapeHtml(deviceLabel)}</b>`,
+        `📐 صفحه نمایش: <code>${escapeHtml(screenSize)}</code>`,
+        `🌐 منبع: <code>${escapeHtml(referrerHost)}</code>`,
+        `🕒 زمان: ${escapeHtml(tehranTime)}`,
+        `🔢 بازدید نشست فعلی سرور: <b>${toPersianCount(runtimeTotalVisits)}</b> (دستگاه یکتا: <b>${toPersianCount(runtimeUniqueVisitors.size)}</b>)`,
+      ].join('\n');
+
+      try {
+        const tgResult = await sendTelegramMessage(telegramMsg);
+        telegramSent = tgResult.sent;
+      } catch (err) {
+        console.error(
+          'Failed to send visit alert to Telegram:',
+          err instanceof Error ? err.message : 'Unknown error'
+        );
+      }
+    }
+
+    res.status(200).json({
+      ok: true,
+      visitNumber: runtimeTotalVisits,
+      telegramSent,
+    });
+  });
+
+  // Register customer phone number (Telegram Bot + optional Email / Google Sheets)
   app.post('/api/register-phone', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
-    if (!checkRateLimit(clientIp)) {
+    if (!checkRateLimit(phoneRateLimitMap, clientIp, PHONE_RATE_MAX_REQUESTS)) {
       res.status(429).json({
         ok: false,
         error: 'تعداد درخواست‌های شما بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
@@ -362,44 +486,68 @@ async function startServer() {
       return;
     }
 
+    const deviceLabel = sanitizeText(req.body?.deviceLabel, 80, 'نامشخص');
     const tehranTime = formatTehranTime();
 
-    const [sheetOutcome, emailOutcome] = await Promise.allSettled([
+    const telegramPhoneMsg = [
+      '🍉 <b>شماره جدید مشتری · لی‌لی کیدز (شب یلدا ۱۴۰۵)</b>',
+      '',
+      `📞 شماره موبایل: <code>${escapeHtml(phone)}</code>`,
+      `📱 دستگاه: ${escapeHtml(deviceLabel)}`,
+      `🕒 زمان ثبت: ${escapeHtml(tehranTime)}`,
+    ].join('\n');
+
+    const [telegramOutcome, sheetOutcome, emailOutcome] = await Promise.allSettled([
+      sendTelegramMessage(telegramPhoneMsg),
       savePhoneToCentralGoogleSheet(phone, tehranTime),
       sendPhoneNotificationEmail(phone, tehranTime),
     ]);
 
+    const telegramSent = telegramOutcome.status === 'fulfilled' && telegramOutcome.value.sent;
+    const savedToSheet = sheetOutcome.status === 'fulfilled' && sheetOutcome.value.saved;
+    const emailed = emailOutcome.status === 'fulfilled' && emailOutcome.value.sent;
+
+    if (telegramOutcome.status === 'rejected') {
+      console.error(
+        'Failed to send phone lead to Telegram:',
+        telegramOutcome.reason instanceof Error ? telegramOutcome.reason.message : 'Unknown error'
+      );
+    }
     if (sheetOutcome.status === 'rejected') {
       console.error(
         'Failed to save Yalda phone to central Google Sheet:',
         sheetOutcome.reason instanceof Error ? sheetOutcome.reason.message : 'Unknown error'
       );
-      res.status(502).json({
-        ok: false,
-        error: 'در ذخیره‌سازی شماره مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
-      });
-      return;
     }
-
     if (emailOutcome.status === 'rejected') {
       console.error(
         'Failed to send Yalda phone notification email:',
         emailOutcome.reason instanceof Error ? emailOutcome.reason.message : 'Unknown error'
       );
-      if (!sheetOutcome.value.saved) {
-        res.status(502).json({
-          ok: false,
-          error: 'در ثبت اطلاعات مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
-        });
-        return;
-      }
+    }
+
+    const anyConfiguredFailedWithoutDelivery =
+      (telegramOutcome.status === 'rejected' ||
+        sheetOutcome.status === 'rejected' ||
+        emailOutcome.status === 'rejected') &&
+      !telegramSent &&
+      !savedToSheet &&
+      !emailed;
+
+    if (anyConfiguredFailedWithoutDelivery) {
+      res.status(502).json({
+        ok: false,
+        error: 'در ثبت شماره مشکلی پیش آمد. لطفاً لحظاتی دیگر دوباره تلاش کنید.',
+      });
+      return;
     }
 
     res.status(200).json({
       ok: true,
       phone,
-      savedToSheet: sheetOutcome.value.saved,
-      emailed: emailOutcome.status === 'fulfilled' ? emailOutcome.value.sent : false,
+      telegramSent,
+      savedToSheet,
+      emailed,
     });
   });
 

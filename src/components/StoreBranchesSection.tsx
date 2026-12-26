@@ -11,7 +11,7 @@ interface Branch {
   name: string;
   city: string;
   address: string;
-  tag: string;
+  area: string;
   lat: number;
   lng: number;
   mapsUrl: string;
@@ -23,7 +23,7 @@ const BRANCHES: Branch[] = [
     name: 'شعبه جهانشهر',
     city: 'کرج',
     address: 'کرج - جهانشهر - بلوار جمهوری - قبل از زیرگذر - نبش کوچه اربابی (آناهیتا)',
-    tag: 'بلوار جمهوری',
+    area: 'بلوار جمهوری',
     lat: 35.827335,
     lng: 50.978923,
     mapsUrl: 'https://maps.google.com/?q=35.827335,50.978923',
@@ -33,7 +33,7 @@ const BRANCHES: Branch[] = [
     name: 'شعبه عظیمیه',
     city: 'کرج',
     address: `کرج - عظیمیه - برج ماندگار - پلاک ${toPersianDigits(97)}`,
-    tag: 'برج ماندگار',
+    area: 'برج ماندگار',
     lat: 35.835838,
     lng: 51.0104471,
     mapsUrl: 'https://maps.google.com/?q=35.835838,51.0104471',
@@ -43,7 +43,7 @@ const BRANCHES: Branch[] = [
     name: 'شعبه ونوش',
     city: 'مازندران',
     address: 'مازندران - ونوش',
-    tag: 'شعبه شمال',
+    area: 'شعبه شمال',
     lat: 36.5715843,
     lng: 51.8616065,
     mapsUrl: 'https://maps.google.com/?q=36.5715843,51.8616065',
@@ -56,27 +56,31 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
   return (
     <section
       aria-label="آدرس شعب فروشگاه پوشاک لی لی کیدز"
-      className="w-full max-w-5xl mx-auto py-5 sm:py-8 px-3 sm:px-6"
+      className="w-full max-w-5xl mx-auto py-4 sm:py-6 px-3 sm:px-6"
     >
       {/* Section Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 sm:mb-5">
         <div>
-          <div className={`flex items-center gap-1.5 text-xs font-black mb-0.5 ${isLight ? 'text-rose-700' : 'text-rose-400'}`}>
-            <MapPin className={`w-3.5 h-3.5 fill-current ${isLight ? 'text-rose-600' : 'text-rose-400'}`} />
-            <span className="uppercase tracking-wider">شعب حضوری</span>
-            <span className="text-neutral-500">·</span>
-            <span>۳ شعبه فعال</span>
+          <div
+            className={`flex items-center gap-1.5 text-xs font-bold mb-1 ${
+              isLight ? 'text-emerald-700' : 'text-emerald-400'
+            }`}
+          >
+            <MapPin className="w-3.5 h-3.5" />
+            <span>شعب حضوری</span>
+            <span className="text-zinc-500">·</span>
+            <span>{toPersianDigits(3)} شعبه فعال</span>
           </div>
-          <h3
+          <h2
             className={`text-lg sm:text-2xl font-black ${
-              isLight ? 'text-stone-900' : 'text-white'
+              isLight ? 'text-zinc-900' : 'text-white'
             }`}
           >
             آدرس شعب فروشگاه پوشاک لی لی کیدز
-          </h3>
+          </h2>
         </div>
 
-        <span className="text-xs text-neutral-400 hidden sm:inline-block">
+        <span className={`text-xs hidden sm:inline-block ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
           برای مسیریابی روی دکمه مسیریابی یا آیکون فلش کلیک کنید
         </span>
       </div>
@@ -89,23 +93,22 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
               key={branch.id}
               className={`rounded-2xl p-4 sm:p-5 border transition-all flex flex-col justify-between ${
                 isLight
-                  ? 'bg-white border-rose-100 shadow-sm hover:border-rose-300'
-                  : 'bg-[#19080d] border-rose-950 hover:border-rose-600/50 shadow-md'
+                  ? 'bg-white border-zinc-200 shadow-sm hover:border-emerald-500'
+                  : 'bg-[#121614] border-zinc-800 hover:border-emerald-500/50 shadow-md'
               }`}
             >
               <div>
                 {/* Header of the Card */}
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2.5">
-                    {/* The Clickable Navigation Arrow (فلش) leading directly to Google Maps */}
                     <a
                       href={branch.mapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all cursor-pointer group border ${
                         isLight
-                          ? 'bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-800 border-rose-200/80 shadow-2xs'
-                          : 'bg-rose-500/15 hover:bg-rose-600 hover:text-white text-rose-300 border-rose-500/30 shadow-xs'
+                          ? 'bg-zinc-100 hover:bg-emerald-600 hover:text-white text-emerald-700 border-zinc-200'
+                          : 'bg-zinc-900 hover:bg-emerald-500 hover:text-zinc-950 text-emerald-400 border-zinc-800 hover:border-emerald-400'
                       }`}
                       title={`مسیریابی ${branch.name} در Google Maps`}
                       aria-label={`مسیریابی ${branch.name} در Google Maps`}
@@ -114,34 +117,26 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
                     </a>
 
                     <div>
-                      <h4
+                      <h3
                         className={`text-sm sm:text-base font-black ${
-                          isLight ? 'text-stone-900' : 'text-white'
+                          isLight ? 'text-zinc-900' : 'text-white'
                         }`}
                       >
                         {branch.name}
-                      </h4>
-                      <span className="text-[11px] text-neutral-400 block font-medium">
-                        {branch.city}
-                      </span>
+                      </h3>
+                      <div className="text-[11px] text-zinc-400 flex items-center gap-1.5 font-medium">
+                        <span>{branch.city}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{branch.area}</span>
+                      </div>
                     </div>
                   </div>
-
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                      isLight
-                        ? 'bg-rose-50 text-rose-700'
-                        : 'bg-rose-950/70 text-rose-200'
-                    }`}
-                  >
-                    {branch.tag}
-                  </span>
                 </div>
 
                 {/* Address Paragraph */}
                 <p
                   className={`text-xs sm:text-[13px] leading-relaxed mb-4 ${
-                    isLight ? 'text-stone-700' : 'text-neutral-300'
+                    isLight ? 'text-zinc-700' : 'text-zinc-300'
                   }`}
                 >
                   {branch.address}
@@ -149,22 +144,22 @@ export const StoreBranchesSection: React.FC<StoreBranchesSectionProps> = ({ them
               </div>
 
               {/* Action Button: مسیریابی */}
-              <div className={`pt-2 border-t ${isLight ? 'border-rose-100' : 'border-rose-950/80'}`}>
+              <div className={`pt-3 border-t ${isLight ? 'border-zinc-100' : 'border-zinc-800/90'}`}>
                 <a
                   href={branch.mapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 cursor-pointer border ${
                     isLight
-                      ? 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200 shadow-2xs'
-                      : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
+                      ? 'bg-zinc-100 hover:bg-emerald-600 hover:text-white text-zinc-900 border-zinc-200 hover:border-emerald-600'
+                      : 'bg-emerald-500/10 hover:bg-emerald-500 hover:text-zinc-950 text-emerald-300 border-emerald-500/30 hover:border-emerald-400'
                   }`}
                   title={`مسیریابی ${branch.name} در Google Maps`}
                   aria-label={`مسیریابی ${branch.name}`}
                 >
-                  <Navigation className="w-4 h-4 fill-current" />
+                  <Navigation className="w-4 h-4" />
                   <span>مسیریابی</span>
-                  <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+                  <ExternalLink className="w-3.5 h-3.5 opacity-70" />
                 </a>
               </div>
             </div>

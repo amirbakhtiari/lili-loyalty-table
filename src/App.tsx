@@ -1,34 +1,16 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Phone, Sparkles } from 'lucide-react';
 import { Navbar } from './components/Navbar';
-import { YaldaHeroBanner } from './components/YaldaHeroBanner';
-import { ExactDiscountTable } from './components/ExactDiscountTable';
+import { StoreLinksSection } from './components/StoreLinksSection';
 import { StoreBranchesSection } from './components/StoreBranchesSection';
 import { Footer } from './components/Footer';
 import { YaldaSplash } from './components/YaldaSplash';
-import { FloatingPomegranates } from './components/FloatingPomegranates';
 import { YaldaDiscountPhoneModal } from './components/YaldaDiscountPhoneModal';
-import { YaldaStringLights } from './components/YaldaStringLights';
-import { YaldaHafezModal } from './components/YaldaHafezModal';
 import { AdminAnalyticsModal } from './components/AdminAnalyticsModal';
-import { HAFEZ_FORTUNES, type HafezFortune } from './data/hafezData';
 import { trackAppVisitOnce } from './services/visitTracker';
-
-function buildShuffledDeck(excludeId?: number): number[] {
-  const indices = HAFEZ_FORTUNES.map((_, idx) => idx);
-  for (let i = indices.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [indices[i], indices[j]] = [indices[j], indices[i]];
-  }
-  if (excludeId !== undefined && indices.length > 1 && HAFEZ_FORTUNES[indices[0]].id === excludeId) {
-    const last = indices.length - 1;
-    [indices[0], indices[last]] = [indices[last], indices[0]];
-  }
-  return indices;
-}
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('dark');
-  // Only shown once at the start of app launch
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(() => {
@@ -38,8 +20,6 @@ export default function App() {
       new URLSearchParams(window.location.search).get('admin') === '1'
     );
   });
-  const [activeFortune, setActiveFortune] = useState<HafezFortune | null>(null);
-  const fortuneDeckRef = useRef<number[]>(buildShuffledDeck());
 
   useEffect(() => {
     void trackAppVisitOnce().catch(() => {
@@ -61,53 +41,61 @@ export default function App() {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
-  const drawRandomFortune = useCallback(() => {
-    setActiveFortune((prev) => {
-      if (fortuneDeckRef.current.length === 0) {
-        fortuneDeckRef.current = buildShuffledDeck(prev?.id);
-      }
-      const nextIdx = fortuneDeckRef.current.shift() ?? 0;
-      return HAFEZ_FORTUNES[nextIdx] ?? HAFEZ_FORTUNES[0];
-    });
-  }, []);
-
   const isLight = themeMode === 'light';
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 relative pb-14 sm:pb-0 ${
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 relative ${
         isLight
-          ? 'bg-[#FAF8F5] text-stone-900 selection:bg-rose-900 selection:text-white'
-          : 'bg-[#100508] text-neutral-100 selection:bg-rose-600 selection:text-white'
+          ? 'bg-zinc-100 text-zinc-900 selection:bg-emerald-700 selection:text-white'
+          : 'bg-[#090b0a] text-zinc-100 selection:bg-emerald-600 selection:text-white'
       }`}
     >
-      {/* Initial App Launch Splash: Cracking & Bursting Pomegranate */}
+      {/* Initial Store Splash: فروشگاه پوشاک لی لی کیدز */}
       {showSplash && (
         <YaldaSplash onComplete={() => setShowSplash(false)} />
       )}
 
-      {/* Subtle Top Fairy String Lights & Floating Pomegranates after splash */}
+      {/* Floating Glowing Phone Registration Button (Without Pomegranate) */}
       {!showSplash && (
-        <>
-          <YaldaStringLights themeMode={themeMode} />
-          <FloatingPomegranates
-            onSelectPhonePomegranate={() => setIsPhoneModalOpen(true)}
-            onSelectHafezPomegranate={drawRandomFortune}
-          />
-        </>
+        <div className="fixed bottom-5 right-3 sm:bottom-6 sm:right-6 z-30 pointer-events-auto">
+          <div className="relative group">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-1.5 rounded-2xl bg-gradient-to-r from-emerald-400 via-green-300 to-emerald-500 opacity-60 blur-md animate-pulse group-hover:opacity-95 transition-opacity"
+            />
+            <button
+              type="button"
+              onClick={() => setIsPhoneModalOpen(true)}
+              title="ثبت شماره موبایل و دریافت تخفیف بیشتر"
+              aria-label="ثبت شماره موبایل برای دریافت تخفیف بیشتر"
+              className="relative overflow-hidden animate-lili-electric-float flex items-center gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-green-600 text-zinc-950 border border-emerald-200/80 cursor-pointer transition-transform duration-300 group-hover:scale-105 group-active:scale-95 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 w-10 bg-white/45 blur-[2px] animate-lili-shimmer"
+              />
+              <span className="relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-zinc-950 text-emerald-400 shadow-inner shrink-0">
+                <Phone className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                <Sparkles className="w-2.5 h-2.5 text-emerald-300 absolute -top-1 -right-1 animate-pulse" />
+              </span>
+              <div className="relative flex flex-col items-start text-right leading-tight">
+                <span className="text-xs sm:text-sm font-black tracking-tight text-zinc-950">
+                  تخفیف بیشتر
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-bold text-zinc-900/90">
+                  ثبت شماره موبایل
+                </span>
+              </div>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Extra Discount Phone Number Modal */}
       <YaldaDiscountPhoneModal
         isOpen={isPhoneModalOpen}
         onClose={() => setIsPhoneModalOpen(false)}
-        themeMode={themeMode}
-      />
-
-      {/* Random Hafez Fortune Modal */}
-      <YaldaHafezModal
-        fortune={activeFortune}
-        onClose={() => setActiveFortune(null)}
         themeMode={themeMode}
       />
 
@@ -118,12 +106,12 @@ export default function App() {
         themeMode={themeMode}
       />
 
-      {/* Warm Yalda Night Ambient Glow */}
+      {/* Subtle Emerald & Slate Ambient Glow */}
       <div
-        className={`pointer-events-none absolute top-0 inset-x-0 h-[460px] opacity-35 blur-3xl transition-opacity duration-500 ${
+        className={`pointer-events-none absolute top-0 inset-x-0 h-[420px] opacity-40 blur-3xl transition-opacity duration-500 ${
           isLight
-            ? 'bg-gradient-to-b from-rose-200/50 via-amber-100/20 to-transparent'
-            : 'bg-gradient-to-b from-rose-900/35 via-emerald-950/15 to-transparent'
+            ? 'bg-gradient-to-b from-emerald-200/40 via-zinc-200/20 to-transparent'
+            : 'bg-gradient-to-b from-emerald-950/35 via-zinc-900/20 to-transparent'
         }`}
       />
 
@@ -135,12 +123,9 @@ export default function App() {
       />
 
       {/* Main Content */}
-      <main className="flex-1 relative z-10 space-y-2 sm:space-y-4">
-        {/* Yalda Night Warm Festive Banner */}
-        <YaldaHeroBanner themeMode={themeMode} />
-
-        {/* Exact Table with Mobile-First Adaptive Cards + Desktop Table */}
-        <ExactDiscountTable themeMode={themeMode} />
+      <main className="flex-1 relative z-10 space-y-2 sm:space-y-4 pb-20 sm:pb-8">
+        {/* Electric Customer Club (club.mylilikids.ir), Website & Instagram */}
+        <StoreLinksSection themeMode={themeMode} />
 
         {/* 3 Store Branch Addresses */}
         <StoreBranchesSection themeMode={themeMode} />
@@ -148,28 +133,6 @@ export default function App() {
 
       {/* Footer */}
       <Footer themeMode={themeMode} />
-
-      {/* Mobile Sticky Quick Banner */}
-      <aside
-        aria-label="نوار جشنواره شب یلدا موبایل"
-        className="fixed bottom-0 inset-x-0 z-30 sm:hidden bg-rose-900 text-white px-4 py-2.5 shadow-xl border-t border-rose-500/30 flex items-center justify-between"
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-base">🍉</span>
-          <div className="flex flex-col">
-            <span className="text-xs font-black tracking-tight leading-tight">
-              فروشگاه پوشاک لی لی کیدز
-            </span>
-            <span className="text-[10px] text-rose-200 font-medium">
-              جشنواره شب یلدا ۱۴۰۵
-            </span>
-          </div>
-        </div>
-
-        <div className="bg-amber-300 text-rose-950 px-3 py-1 rounded-lg text-[11px] font-black shadow-xs">
-          <span>تا ۵۰٪ تخفیف</span>
-        </div>
-      </aside>
     </div>
   );
 }

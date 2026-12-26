@@ -7,6 +7,7 @@ import {
   ArrowRight,
   Loader2,
   ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react';
 import { toPersianDigits } from '../data/tierData';
 import { detectDeviceDetails } from '../services/visitTracker';
@@ -133,20 +134,20 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="yalda-phone-modal-title"
+      aria-labelledby="store-phone-modal-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={`relative w-full max-w-md rounded-3xl border overflow-hidden shadow-2xl transition-all ${
           isLight
-            ? 'bg-[#FAF8F5] border-rose-200 text-stone-900'
-            : 'bg-[#17070c] border-rose-900/70 text-white'
+            ? 'bg-zinc-50 border-zinc-200 text-zinc-900'
+            : 'bg-[#111513] border-zinc-800 text-white'
         }`}
       >
-        {/* Top Yalda Gradient Header */}
-        <div className="relative bg-gradient-to-br from-rose-900 via-[#5a0d22] to-rose-950 p-6 pb-7 text-white text-center overflow-hidden">
-          <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 bg-rose-400/20 rounded-full blur-2xl" />
-          <div className="pointer-events-none absolute -bottom-10 -left-10 w-36 h-36 bg-emerald-400/15 rounded-full blur-2xl" />
+        {/* Top Charcoal & Emerald Header */}
+        <div className="relative bg-gradient-to-br from-zinc-950 via-[#111b16] to-emerald-950 p-6 pb-7 text-white text-center overflow-hidden border-b border-emerald-500/20">
+          <div className="pointer-events-none absolute -top-10 -right-10 w-36 h-36 bg-emerald-500/20 rounded-full blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-10 -left-10 w-36 h-36 bg-zinc-400/10 rounded-full blur-2xl" />
 
           <button
             type="button"
@@ -158,33 +159,16 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
             <X className="w-4 h-4" />
           </button>
 
-          {/* Pomegranate Emblem */}
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/20 border border-rose-300/30 flex items-center justify-center mb-3 shadow-lg">
-            <svg viewBox="0 0 100 108" className="w-9 h-9">
-              <path d="M38 25 L34 11 L44 18 L50 9 L56 18 L66 11 L62 25 Z" fill="#fb7185" />
-              <path
-                d="M50 22 C73 22, 88 39, 88 61 C88 85, 70 100, 50 100 C30 100, 12 85, 12 61 C12 39, 27 22, 50 22 Z"
-                fill="#e11d48"
-              />
-              <ellipse
-                cx="35"
-                cy="48"
-                rx="7"
-                ry="12"
-                transform="rotate(-22 35 48)"
-                fill="white"
-                opacity="0.25"
-              />
-            </svg>
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center mb-3 shadow-lg">
+            <ShoppingBag className="w-7 h-7 text-emerald-400" />
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-300/15 border border-amber-300/30 text-amber-200 text-[11px] font-bold mb-2">
-            <Sparkles className="w-3 h-3 text-amber-300" />
-            <span>هدیه ویژه شب یلدا ۱۴۰۵</span>
-          </div>
+          <p className="text-[11px] font-bold text-emerald-300 mb-1">
+            باشگاه مشتریان و تخفیف‌های ویژه
+          </p>
 
-          <h2 id="yalda-phone-modal-title" className="text-lg sm:text-xl font-black tracking-tight">
-            تخفیف بیشتر با فروشگاه پوشاک لی لی کیدز
+          <h2 id="store-phone-modal-title" className="text-lg sm:text-xl font-black tracking-tight">
+            فروشگاه پوشاک لی لی کیدز
           </h2>
         </div>
 
@@ -201,15 +185,15 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
               </div>
 
               <div className="space-y-1.5">
-                <h3 className={`text-base sm:text-lg font-black ${isLight ? 'text-stone-900' : 'text-white'}`}>
+                <h3 className={`text-base sm:text-lg font-black ${isLight ? 'text-zinc-900' : 'text-white'}`}>
                   شماره شما با موفقیت ثبت شد
                 </h3>
-                <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/80'}`}>
+                <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-300'}`}>
                   شماره{' '}
-                  <span className="font-black tabular-nums text-rose-600 dark:text-amber-300" dir="ltr">
+                  <span className="font-black tabular-nums text-emerald-600 dark:text-emerald-400" dir="ltr">
                     {toPersianDigits(submittedPhone)}
                   </span>{' '}
-                  در لیست تخفیف ویژه جشنواره شب یلدای فروشگاه پوشاک لی لی کیدز ثبت گردید.
+                  در لیست تخفیف‌های ویژه فروشگاه پوشاک لی لی کیدز ثبت گردید.
                 </p>
               </div>
 
@@ -217,7 +201,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
                 >
                   <span>بازگشت به صفحه اصلی</span>
                   <ArrowRight className="w-4 h-4 rotate-180" />
@@ -228,8 +212,8 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                   onClick={handleEdit}
                   className={`w-full py-2 px-4 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
                     isLight
-                      ? 'text-stone-500 hover:text-rose-800 hover:bg-rose-50'
-                      : 'text-rose-200/70 hover:text-white hover:bg-white/5'
+                      ? 'text-zinc-500 hover:text-emerald-700 hover:bg-zinc-200/60'
+                      : 'text-zinc-400 hover:text-white hover:bg-white/5'
                   }`}
                 >
                   ویرایش شماره تماس
@@ -241,8 +225,8 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
               <div
                 className={`p-4 rounded-2xl border text-center ${
                   isLight
-                    ? 'bg-rose-50/80 border-rose-200/80 text-rose-950'
-                    : 'bg-rose-950/50 border-rose-800/60 text-rose-100'
+                    ? 'bg-zinc-100 border-zinc-200 text-zinc-900'
+                    : 'bg-[#171c19] border-zinc-800 text-zinc-100'
                 }`}
               >
                 <p className="text-sm sm:text-base font-black leading-relaxed">
@@ -252,9 +236,9 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
 
               <div className="space-y-1.5">
                 <label
-                  htmlFor="yalda-phone-input"
+                  htmlFor="store-phone-input"
                   className={`block text-xs font-bold ${
-                    isLight ? 'text-stone-700' : 'text-rose-100/90'
+                    isLight ? 'text-zinc-700' : 'text-zinc-200'
                   }`}
                 >
                   شماره موبایل
@@ -263,11 +247,11 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                 <div className="relative">
                   <Smartphone
                     className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 right-3.5 pointer-events-none ${
-                      isLight ? 'text-rose-600' : 'text-rose-400'
+                      isLight ? 'text-emerald-600' : 'text-emerald-400'
                     }`}
                   />
                   <input
-                    id="yalda-phone-input"
+                    id="store-phone-input"
                     type="tel"
                     inputMode="tel"
                     dir="ltr"
@@ -279,22 +263,22 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                     placeholder="09123456789"
                     className={`w-full py-3 pr-10 pl-4 rounded-xl border text-base font-bold tabular-nums tracking-wider transition-all focus:outline-none focus:ring-2 ${
                       isLight
-                        ? 'bg-white border-rose-200 text-stone-900 placeholder:text-stone-400 focus:ring-rose-500/30 focus:border-rose-600'
-                        : 'bg-[#240b12] border-rose-800/80 text-white placeholder:text-rose-300/35 focus:ring-rose-500/40 focus:border-rose-500'
+                        ? 'bg-white border-zinc-300 text-zinc-900 placeholder:text-zinc-400 focus:ring-emerald-500/30 focus:border-emerald-600'
+                        : 'bg-[#0b0e0d] border-zinc-700 text-white placeholder:text-zinc-500 focus:ring-emerald-500/40 focus:border-emerald-500'
                     }`}
                     autoFocus
                   />
                 </div>
 
                 {error && (
-                  <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 pt-1">
+                  <p className="text-xs font-semibold text-rose-500 pt-1">
                     {error}
                   </p>
                 )}
 
                 <p
                   className={`flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold pt-1.5 ${
-                    isLight ? 'text-emerald-700' : 'text-emerald-300/90'
+                    isLight ? 'text-emerald-700' : 'text-emerald-400'
                   }`}
                 >
                   <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -305,7 +289,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-rose-700 to-rose-600 hover:from-rose-800 hover:to-rose-700 disabled:opacity-70 disabled:cursor-not-allowed text-white text-sm font-black transition-all shadow-lg shadow-rose-900/20 cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-70 disabled:cursor-not-allowed text-zinc-950 text-sm font-black transition-all shadow-lg shadow-emerald-950/30 cursor-pointer flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <>
@@ -314,7 +298,7 @@ export const YaldaDiscountPhoneModal: React.FC<YaldaDiscountPhoneModalProps> = (
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4 text-amber-300" />
+                    <Sparkles className="w-4 h-4" />
                     <span>ثبت شماره و دریافت تخفیف بیشتر</span>
                   </>
                 )}

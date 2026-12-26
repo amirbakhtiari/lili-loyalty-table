@@ -420,15 +420,15 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         className={`relative w-full max-w-4xl max-h-[90vh] rounded-3xl border overflow-hidden shadow-2xl flex flex-col ${
           isLight
-            ? 'bg-[#FAF8F5] border-rose-200 text-stone-900'
-            : 'bg-[#14060a] border-rose-900/70 text-white'
+            ? 'bg-zinc-50 border-zinc-200 text-zinc-900'
+            : 'bg-[#0e1210] border-zinc-800 text-white'
         }`}
       >
         {/* Header */}
-        <div className="bg-gradient-to-l from-rose-950 via-[#4a0b1d] to-rose-900 px-5 py-4 text-white flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-gradient-to-l from-zinc-950 via-[#121c17] to-emerald-950 px-5 py-4 text-white flex items-center justify-between gap-3 shrink-0 border-b border-emerald-500/20">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-300/15 border border-amber-300/30 flex items-center justify-center">
-              <BarChart3 className="w-5 h-5 text-amber-300" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center">
+              <BarChart3 className="w-5 h-5 text-emerald-400" />
             </div>
             <div>
               <h2 id="admin-analytics-title" className="text-sm sm:text-base font-black flex items-center gap-2">
@@ -438,7 +438,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                   SQLite
                 </span>
               </h2>
-              <p className="text-[11px] text-rose-200/80">
+              <p className="text-[11px] text-zinc-400">
                 ذخیره دائمی بازدیدها، تفکیک دستگاه‌ها و شماره‌های مشتریان در سرور
               </p>
             </div>
@@ -460,7 +460,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600/40 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-zinc-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
                   title="خروج مدیر"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -485,19 +485,19 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
           {!adminToken ? (
             authMode === 'loading' ? (
               <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm opacity-80">
-                <Loader2 className="w-6 h-6 animate-spin text-rose-500" />
+                <Loader2 className="w-6 h-6 animate-spin text-emerald-500" />
                 <span>در حال بررسی وضعیت پنل مدیریت...</span>
               </div>
             ) : authMode === 'unclaimed' ? (
               <form onSubmit={handleSetupSubmit} className="max-w-md mx-auto py-4 space-y-4">
                 <div className="text-center space-y-2">
-                  <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-                    <KeyRound className="w-7 h-7 text-amber-400" />
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                    <KeyRound className="w-7 h-7 text-emerald-400" />
                   </div>
                   <h3 className="text-base sm:text-lg font-black">
                     تنظیم رمز عبور پنل مدیریت (اولین ورود)
                   </h3>
-                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
+                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
                     یک رمز عبور اختصاصی برای مشاهده آمار و شماره‌های ذخیره شده در SQLite انتخاب کنید. این رمز به صورت امن در سرور ذخیره می‌شود.
                   </p>
                 </div>
@@ -516,8 +516,8 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       placeholder="••••••••"
                       className={`w-full py-2.5 px-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
                         isLight
-                          ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
-                          : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
+                          ? 'bg-white border-zinc-300 text-zinc-900 focus:ring-emerald-500/30'
+                          : 'bg-[#151a17] border-zinc-700 text-white focus:ring-emerald-500/40'
                       }`}
                       autoFocus
                     />
@@ -536,8 +536,8 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       placeholder="••••••••"
                       className={`w-full py-2.5 px-3.5 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
                         isLight
-                          ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
-                          : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
+                          ? 'bg-white border-zinc-300 text-zinc-900 focus:ring-emerald-500/30'
+                          : 'bg-[#151a17] border-zinc-700 text-white focus:ring-emerald-500/40'
                       }`}
                     />
                   </div>
@@ -550,7 +550,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmittingAuth}
-                  className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmittingAuth ? (
                     <>
@@ -565,11 +565,11 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
             ) : (
               <form onSubmit={handleLoginSubmit} className="max-w-md mx-auto py-6 space-y-4">
                 <div className="text-center space-y-2">
-                  <div className="mx-auto w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center">
-                    <Lock className="w-7 h-7 text-rose-400" />
+                  <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                    <Lock className="w-7 h-7 text-emerald-400" />
                   </div>
                   <h3 className="text-base sm:text-lg font-black">ورود مخصوص مدیر فروشگاه</h3>
-                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-stone-600' : 'text-rose-100/75'}`}>
+                  <p className={`text-xs sm:text-sm leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
                     برای مشاهده آمار بازدیدها و لیست شماره موبایل‌های ذخیره شده در SQLite رمز عبور مدیریت را وارد کنید (بدون نیاز به فیلترشکن).
                   </p>
                 </div>
@@ -587,8 +587,8 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     placeholder="••••••••"
                     className={`w-full py-3 px-4 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
                       isLight
-                        ? 'bg-white border-rose-200 text-stone-900 focus:ring-rose-500/30'
-                        : 'bg-[#240b12] border-rose-800/80 text-white focus:ring-rose-500/40'
+                        ? 'bg-white border-zinc-300 text-zinc-900 focus:ring-emerald-500/30'
+                        : 'bg-[#151a17] border-zinc-700 text-white focus:ring-emerald-500/40'
                     }`}
                     autoFocus
                   />
@@ -601,7 +601,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmittingAuth}
-                  className="w-full py-3 px-4 rounded-xl bg-rose-700 hover:bg-rose-800 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-70 text-white text-sm font-black transition-all shadow-md cursor-pointer flex items-center justify-center gap-2"
                 >
                   {isSubmittingAuth ? (
                     <>
@@ -624,28 +624,28 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
 
               {/* Top KPI Grid */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                  <div className="flex items-center justify-between text-xs text-neutral-400 mb-1.5">
+                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
+                  <div className="flex items-center justify-between text-xs text-zinc-400 mb-1.5">
                     <span>کل باز شدن اپ</span>
-                    <Eye className="w-4 h-4 text-rose-400" />
+                    <Eye className="w-4 h-4 text-emerald-400" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
                     {toPersianDigits(totalVisits)}
                   </div>
                 </div>
 
-                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                  <div className="flex items-center justify-between text-xs text-neutral-400 mb-1.5">
+                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
+                  <div className="flex items-center justify-between text-xs text-zinc-400 mb-1.5">
                     <span>دستگاه‌های یکتا</span>
-                    <Users className="w-4 h-4 text-amber-400" />
+                    <Users className="w-4 h-4 text-zinc-300" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
                     {toPersianDigits(uniqueVisitors)}
                   </div>
                 </div>
 
-                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                  <div className="flex items-center justify-between text-xs text-neutral-400 mb-1.5">
+                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
+                  <div className="flex items-center justify-between text-xs text-zinc-400 mb-1.5">
                     <span>شماره‌های ثبت‌شده</span>
                     <Phone className="w-4 h-4 text-emerald-400" />
                   </div>
@@ -654,10 +654,10 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                   </div>
                 </div>
 
-                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                  <div className="flex items-center justify-between text-xs text-neutral-400 mb-1.5">
+                <div className={`p-4 rounded-2xl border ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
+                  <div className="flex items-center justify-between text-xs text-zinc-400 mb-1.5">
                     <span>بازدید با موبایل</span>
-                    <Smartphone className="w-4 h-4 text-sky-400" />
+                    <Smartphone className="w-4 h-4 text-emerald-300" />
                   </div>
                   <div className="text-2xl font-black tabular-nums">
                     {toPersianDigits(mobilePct)}٪
@@ -666,17 +666,17 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
               </div>
 
               {/* Tabs */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-900/30 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setActiveTab('visits')}
                     className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                       activeTab === 'visits'
-                        ? 'bg-rose-700 text-white shadow-sm'
+                        ? 'bg-emerald-600 text-white shadow-sm'
                         : isLight
-                          ? 'bg-white text-stone-700 border border-stone-200'
-                          : 'bg-white/5 text-rose-100/80 hover:bg-white/10'
+                          ? 'bg-white text-zinc-700 border border-zinc-200'
+                          : 'bg-white/5 text-zinc-300 hover:bg-white/10'
                     }`}
                   >
                     آمار دستگاه‌ها و بازدید ({toPersianDigits(totalVisits)})
@@ -687,10 +687,10 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                     onClick={() => setActiveTab('leads')}
                     className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
                       activeTab === 'leads'
-                        ? 'bg-rose-700 text-white shadow-sm'
+                        ? 'bg-emerald-600 text-white shadow-sm'
                         : isLight
-                          ? 'bg-white text-stone-700 border border-stone-200'
-                          : 'bg-white/5 text-rose-100/80 hover:bg-white/10'
+                          ? 'bg-white text-zinc-700 border border-zinc-200'
+                          : 'bg-white/5 text-zinc-300 hover:bg-white/10'
                     }`}
                   >
                     شماره موبایل مشتریان ({toPersianDigits(totalLeads)})
@@ -701,7 +701,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>دانلود اکسل شماره‌ها (CSV)</span>
@@ -713,9 +713,9 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 <div className="space-y-5">
                   {/* Device / OS / Browser Breakdown */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
+                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
                       <h3 className="text-xs font-black flex items-center gap-1.5">
-                        <Smartphone className="w-4 h-4 text-rose-400" />
+                        <Smartphone className="w-4 h-4 text-emerald-400" />
                         <span>نوع دستگاه</span>
                       </h3>
                       <div className="space-y-2.5 text-xs">
@@ -736,9 +736,9 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                   {toPersianDigits(count)} ({toPersianDigits(pct)}٪)
                                 </span>
                               </div>
-                              <div className="h-1.5 rounded-full bg-rose-950/30 overflow-hidden">
+                              <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                                 <div
-                                  className="h-full bg-rose-500 rounded-full"
+                                  className="h-full bg-emerald-500 rounded-full"
                                   style={{ width: `${pct}%` }}
                                 />
                               </div>
@@ -748,7 +748,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       </div>
                     </div>
 
-                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
+                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
                       <h3 className="text-xs font-black">سیستم‌عامل‌ها</h3>
                       <div className="space-y-2 text-xs">
                         {!summary || summary.osBreakdown.length === 0 ? (
@@ -764,9 +764,9 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                     {toPersianDigits(count)} ({toPersianDigits(pct)}٪)
                                   </span>
                                 </div>
-                                <div className="h-1.5 rounded-full bg-amber-950/30 overflow-hidden">
+                                <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                                   <div
-                                    className="h-full bg-amber-400 rounded-full"
+                                    className="h-full bg-zinc-400 rounded-full"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
@@ -777,7 +777,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                       </div>
                     </div>
 
-                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
+                    <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
                       <h3 className="text-xs font-black">مرورگرها</h3>
                       <div className="space-y-2 text-xs">
                         {!summary || summary.browserBreakdown.length === 0 ? (
@@ -793,7 +793,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                     {toPersianDigits(count)} ({toPersianDigits(pct)}٪)
                                   </span>
                                 </div>
-                                <div className="h-1.5 rounded-full bg-emerald-950/30 overflow-hidden">
+                                <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                                   <div
                                     className="h-full bg-emerald-400 rounded-full"
                                     style={{ width: `${pct}%` }}
@@ -808,12 +808,12 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                   </div>
 
                   {/* Latest Visits List */}
-                  <div className={`rounded-2xl border overflow-hidden ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
-                    <div className="px-4 py-3 border-b border-rose-900/20 flex items-center justify-between">
+                  <div className={`rounded-2xl border overflow-hidden ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
+                    <div className="px-4 py-3 border-b border-zinc-800/60 flex items-center justify-between">
                       <h3 className="text-xs font-black">آخرین باز شدن‌های اپلیکیشن</h3>
                       <span className="text-[11px] opacity-65">نمایش تا ۳۰ مورد اخیر</span>
                     </div>
-                    <div className="divide-y divide-rose-900/15 max-h-64 overflow-y-auto">
+                    <div className="divide-y divide-zinc-800/50 max-h-64 overflow-y-auto">
                       {!summary || summary.recentVisits.length === 0 ? (
                         <div className="p-6 text-center text-xs opacity-65">
                           هنوز بازدیدی ثبت نشده است.
@@ -843,13 +843,13 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                 </div>
               ) : (
                 /* Phone Leads Table */
-                <div className={`rounded-2xl border overflow-hidden ${isLight ? 'bg-white border-rose-100' : 'bg-[#1f0a11] border-rose-900/60'}`}>
+                <div className={`rounded-2xl border overflow-hidden ${isLight ? 'bg-white border-zinc-200' : 'bg-[#141916] border-zinc-800'}`}>
                   {!summary || summary.leads.length === 0 ? (
                     <div className="p-8 text-center text-xs opacity-70">
                       هنوز شماره‌ای از طرف مشتریان ثبت نشده است.
                     </div>
                   ) : (
-                    <div className="divide-y divide-rose-900/15">
+                    <div className="divide-y divide-zinc-800/50">
                       {summary.leads.map((item) => (
                         <div
                           key={item.id}
@@ -860,7 +860,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                               <a
                                 href={`tel:${item.phone}`}
                                 dir="ltr"
-                                className="text-sm font-black tabular-nums text-rose-500 dark:text-amber-300 hover:underline"
+                                className="text-sm font-black tabular-nums text-emerald-600 dark:text-emerald-400 hover:underline"
                               >
                                 {item.phone}
                               </a>
@@ -871,7 +871,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer flex items-center gap-1 ${
                                   item.status === 'contacted'
                                     ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                    : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                                    : 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/30'
                                 }`}
                               >
                                 <CheckCircle2 className="w-3 h-3" />
@@ -880,7 +880,7 @@ export const AdminAnalyticsModal: React.FC<AdminAnalyticsModalProps> = ({
                                 </span>
                               </button>
                               {item.submitCount > 1 && (
-                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/15 text-sky-400 border border-sky-500/30">
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                                   {toPersianDigits(item.submitCount)} بار ثبت
                                 </span>
                               )}

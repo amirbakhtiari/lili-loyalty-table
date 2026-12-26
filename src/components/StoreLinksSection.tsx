@@ -5,14 +5,18 @@ import {
   Instagram,
   ExternalLink,
   ShoppingBag,
-  ArrowUpLeft,
+  Sparkles,
 } from 'lucide-react';
 
 interface StoreLinksSectionProps {
   themeMode: 'light' | 'dark';
+  onOpenClubModal: () => void;
 }
 
-export const StoreLinksSection: React.FC<StoreLinksSectionProps> = ({ themeMode }) => {
+export const StoreLinksSection: React.FC<StoreLinksSectionProps> = ({
+  themeMode,
+  onOpenClubModal,
+}) => {
   const isLight = themeMode === 'light';
 
   return (
@@ -28,11 +32,10 @@ export const StoreLinksSection: React.FC<StoreLinksSectionProps> = ({ themeMode 
           className="pointer-events-none absolute -inset-[120%] bg-[conic-gradient(from_0deg,transparent_0deg,#10b981_40deg,#a7f3d0_70deg,#22c55e_100deg,transparent_145deg,transparent_180deg,#10b981_220deg,#86efac_250deg,#34d399_280deg,transparent_325deg)] animate-lili-electric-spin"
         />
 
-        <a
-          href="https://club.mylilikids.ir"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="relative block overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0b0e0d] via-[#121815] to-[#0a0f0c] p-5 sm:p-7 text-white transition-transform duration-200 active:scale-[0.995]"
+        <button
+          type="button"
+          onClick={onOpenClubModal}
+          className="relative w-full text-right block overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0b0e0d] via-[#121815] to-[#0a0f0c] p-5 sm:p-7 text-white transition-transform duration-200 active:scale-[0.995] cursor-pointer focus:outline-none"
         >
           {/* Ambient Electric Emerald Glows */}
           <div
@@ -68,25 +71,25 @@ export const StoreLinksSection: React.FC<StoreLinksSectionProps> = ({ themeMode 
                 </div>
 
                 <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white leading-snug">
-                  ورود به باشگاه مشتریان لی لی کیدز
+                  باشگاه مشتریان لی لی کیدز
                 </h2>
 
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-xl">
-                  مشاهده سطح عضویت، امتیاز خریدها و تخفیف‌های ویژه اعضای باشگاه
+                  برای مشاهده مزایای رده‌های سبز، نقره‌ای و طلایی کلیک کنید
                 </p>
               </div>
             </div>
 
-            {/* Primary Electric CTA */}
+            {/* Primary Electric CTA: به زودی */}
             <div className="shrink-0">
               <span className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-500 group-hover:bg-emerald-400 text-zinc-950 text-xs sm:text-sm font-black transition-all shadow-[0_0_22px_rgba(16,185,129,0.5)] whitespace-nowrap">
                 <Zap className="w-4 h-4 fill-zinc-950" />
-                <span>ورود به باشگاه مشتریان</span>
-                <ArrowUpLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" />
+                <span>به زودی</span>
+                <Sparkles className="w-4 h-4" />
               </span>
             </div>
           </div>
-        </a>
+        </button>
       </div>
 
       {/* 2. Store Website & Instagram Grid */}

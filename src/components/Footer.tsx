@@ -3,9 +3,10 @@ import { ShieldCheck, Globe, Instagram, Zap } from 'lucide-react';
 
 interface FooterProps {
   themeMode: 'light' | 'dark';
+  onOpenClubModal: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ themeMode }) => {
+export const Footer: React.FC<FooterProps> = ({ themeMode, onOpenClubModal }) => {
   const isLight = themeMode === 'light';
 
   return (
@@ -30,19 +31,18 @@ export const Footer: React.FC<FooterProps> = ({ themeMode }) => {
 
           <span className="text-zinc-500">·</span>
 
-          <a
-            href="https://club.mylilikids.ir"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`flex items-center gap-1 font-bold transition-colors ${
+          <button
+            type="button"
+            onClick={onOpenClubModal}
+            className={`flex items-center gap-1 font-bold transition-colors cursor-pointer ${
               isLight
                 ? 'text-emerald-700 hover:text-emerald-900'
                 : 'text-emerald-400 hover:text-emerald-300'
             }`}
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>باشگاه مشتریان</span>
-          </a>
+            <span>باشگاه مشتریان (به زودی)</span>
+          </button>
 
           <span className="text-zinc-500">·</span>
 

@@ -6,6 +6,7 @@ import { StoreBranchesSection } from './components/StoreBranchesSection';
 import { Footer } from './components/Footer';
 import { YaldaSplash } from './components/YaldaSplash';
 import { YaldaDiscountPhoneModal } from './components/YaldaDiscountPhoneModal';
+import { ClubBenefitsModal } from './components/ClubBenefitsModal';
 import { AdminAnalyticsModal } from './components/AdminAnalyticsModal';
 import { trackAppVisitOnce } from './services/visitTracker';
 
@@ -13,6 +14,7 @@ export default function App() {
   const [themeMode, setThemeMode] = useState<'light' | 'dark'>('dark');
   const [showSplash, setShowSplash] = useState<boolean>(true);
   const [isPhoneModalOpen, setIsPhoneModalOpen] = useState<boolean>(false);
+  const [isClubModalOpen, setIsClubModalOpen] = useState<boolean>(false);
   const [isAdminOpen, setIsAdminOpen] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return (
@@ -92,6 +94,13 @@ export default function App() {
         </div>
       )}
 
+      {/* Customer Club Benefits Modal (Green, Silver, Gold Tiers) */}
+      <ClubBenefitsModal
+        isOpen={isClubModalOpen}
+        onClose={() => setIsClubModalOpen(false)}
+        themeMode={themeMode}
+      />
+
       {/* Extra Discount Phone Number Modal */}
       <YaldaDiscountPhoneModal
         isOpen={isPhoneModalOpen}
@@ -125,14 +134,20 @@ export default function App() {
       {/* Main Content */}
       <main className="flex-1 relative z-10 space-y-2 sm:space-y-4 pb-20 sm:pb-8">
         {/* Electric Customer Club (club.mylilikids.ir), Website & Instagram */}
-        <StoreLinksSection themeMode={themeMode} />
+        <StoreLinksSection
+          themeMode={themeMode}
+          onOpenClubModal={() => setIsClubModalOpen(true)}
+        />
 
         {/* 3 Store Branch Addresses */}
         <StoreBranchesSection themeMode={themeMode} />
       </main>
 
       {/* Footer */}
-      <Footer themeMode={themeMode} />
+      <Footer
+        themeMode={themeMode}
+        onOpenClubModal={() => setIsClubModalOpen(true)}
+      />
     </div>
   );
 }
